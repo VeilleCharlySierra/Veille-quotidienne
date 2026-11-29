@@ -400,6 +400,8 @@ async function charger(){
  D.pannes=(pn&&pn.data)||[];
  try{const {data:ex}=await SB.rpc('pannes_cie_externe');EXT=ex||null}catch(e){EXT=null}EXTS=null;
  D.pubs=P.filter(x=>x.type==='remontee').map(row);
+ // 29/11 (décision de l'utilisateur) : sens des commentaires, affiché à part sur le tableau de bord (notre plateforme seulement)
+ { const PM=new Map(P.map(x=>[x.id,x.marque]));D.coms=(cm.data||[]).map(c=>({marque:PM.get(c.publication_id),jour:isoD(new Date(c.publie_le||c.cree_le)),sentiment:c.sentiment})).filter(c=>c.marque); }
  D.suivies=P.filter(x=>x.suivi_stats).map(x=>Object.assign(row(x),{officiel:x.type==='officiel'}));
  const maxT=D.pubs.reduce((m,r)=>r.t>m?r.t:m,new Date(0));REF=(Date.now()-maxT>72*3600000&&D.pubs.length)?new Date(maxT.getTime()+60000):new Date();
  D.sj=st.data||[];const ser={};(st.data||[]).forEach(s=>{ser[s.jour]=ser[s.jour]||{jour:s.jour,CIE:null,SODECI:null};ser[s.jour][s.marque]={n:s.publications,neg:s.publications?Math.round(100*s.negatives/s.publications):0,inter:s.interactions}});D.serie=Object.values(ser).sort((a,b)=>a.jour.localeCompare(b.jour));
@@ -474,6 +476,7 @@ function bord(){
  <div class="panel kpi"><span class="l">Points d'attention</span><span style="display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px;justify-self:stretch"><span style="display:grid;justify-items:center"><span class="v">${A.filter(t=>t.actif).length}</span><span class="s">publications</span></span><span style="width:1px;align-self:stretch;background:var(--line)"></span><span style="display:grid;justify-items:center"><span class="v">${D.themes_att.filter(t=>t.marque===M).length}</span><span class="s">thématiques</span></span></span></div>
  <div class="panel kpi"><span class="l">Thème dominant</span><span class="v" style="font-size:1.15rem;padding-block:6px">${ths[0]?esc(ths[0][0]):'–'}</span><span class="s">${ths[0]?Math.round(100*ths[0][1]/rows.length)+' % des publications':''}</span></div>`;
  sensInter(rows);
+ { const cs=(D.coms||[]).filter(c=>c.jour>=a&&c.jour<=b&&c.marque===M);$('#sensint').firstElementChild.insertAdjacentHTML('afterend',sensComm(cs)); }
  $('#evo').hidden=a===b;
  if(a!==b){const days=[];for(let d=new Date(a+'T12:00:00Z');iso(d)<=b;d.setUTCDate(d.getUTCDate()+1))days.push(iso(d));
   const W=900,H=220,pl=34,pb=26,pt=24;const val=dd=>{const s=D.serie.find(x=>x.jour===dd);return s&&s[M]?s[M].n:null};
@@ -516,6 +519,13 @@ function inTr(r){const b=REF.getTime()-T*86400000,a=b-86400000;return r.t.getTim
 let T=0;let attLinks=new Set();
 // affichage : les 20 premiers mots du texte (décision du 12/11)
 // Sens des publications et interactions par réseau (tableau de bord, période choisie)
+// Sens des commentaires (même présentation que le sens des publications)
+function sensComm(cs){const N=cs.length,c={Positif:0,Neutre:0,'Négatif':0};cs.forEach(r=>{if(c[r.sentiment]!=null)c[r.sentiment]++});
+ const col={Positif:'var(--good)',Neutre:'var(--neutral)','Négatif':'var(--bad)'},T=Object.values(c).reduce((a,b)=>a+b,0)||1;
+ let a0=-Math.PI/2,sl='';Object.entries(c).forEach(([k,v])=>{if(!v)return;const a1=a0+2*Math.PI*v/T,lg=(a1-a0)>Math.PI?1:0;
+  sl+=v===T?`<circle cx="60" cy="60" r="56" style="fill:${col[k]}"/>`:`<path d="M60 60 L${60+56*Math.cos(a0)} ${60+56*Math.sin(a0)} A56 56 0 ${lg} 1 ${60+56*Math.cos(a1)} ${60+56*Math.sin(a1)} Z" style="fill:${col[k]};stroke:var(--panel);stroke-width:2"/>`;a0=a1});
+ const leg=Object.entries(c).map(([k,v])=>`<div style="display:grid;grid-template-columns:14px 1fr auto auto;gap:10px;align-items:center;margin:6px 0"><span style="width:14px;height:14px;border-radius:3px;background:${col[k]}"></span><span>${k}</span><b style="font-variant-numeric:tabular-nums">${(100*v/T).toFixed(1).replace('.',',')} %</b><span class="small">${v} commentaire${v>1?'s':''}</span></div>`).join('');
+ return `<div class="panel"><h3>Sens des commentaires</h3>${N?`<div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap"><svg viewBox="0 0 120 120" width="140" height="140" role="img" aria-label="Répartition du sens des commentaires">${sl}</svg><div style="flex:1;min-width:200px">${leg}</div></div>`:'<p class="small">Aucun commentaire relevé sur la période.</p>'}</div>`}
 function sensInter(rows){const N=rows.length,c={Positif:0,Neutre:0,'Négatif':0};rows.forEach(r=>{if(c[r.sentiment]!=null)c[r.sentiment]++});
  const col={Positif:'var(--good)',Neutre:'var(--neutral)','Négatif':'var(--bad)'},T=Object.values(c).reduce((a,b)=>a+b,0)||1;
  let a0=-Math.PI/2,sl='';Object.entries(c).forEach(([k,v])=>{if(!v)return;const a1=a0+2*Math.PI*v/T,lg=(a1-a0)>Math.PI?1:0;
