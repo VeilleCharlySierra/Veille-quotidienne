@@ -696,7 +696,7 @@ function pieds(d){const n=d.internal.getNumberOfPages(),now=new Date(),t=now.toL
 // 29/11/2026 : chaque rapport se télécharge en PDF ou en PowerPoint (une diapositive par page, identique au PDF)
 function chargerScript(src){return new Promise((ok,ko)=>{if(document.querySelector('script[src="'+src+'"]'))return ok();const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=ko;document.head.appendChild(s)})}
 async function pdfVersPptx(buf,nom){toast('Préparation du PowerPoint…');
- await chargerScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');await chargerScript('https://cdnjs.cloudflare.com/ajax/libs/PptxGenJS/3.12.0/pptxgen.bundle.js');
+ await chargerScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');await chargerScript('https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js');
  pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
  const doc=await pdfjsLib.getDocument({data:buf}).promise;const p1=await doc.getPage(1),v1=p1.getViewport({scale:1});const w=v1.width/72,h=v1.height/72;
  const pp=new PptxGenJS();pp.defineLayout({name:'RAPPORT',width:w,height:h});pp.layout='RAPPORT';
