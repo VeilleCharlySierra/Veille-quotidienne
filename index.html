@@ -675,18 +675,24 @@ async function entete(d,titre,sous){d.setFillColor(247,127,0);d.rect(0,0,595,64,
  if(!LOGO)LOGO=await imgData('img/logo-viral.jpg');if(LOGO){try{const pr=d.getImageProperties(LOGO);const h=40,w=h*pr.width/pr.height;d.setFillColor(255,255,255);d.roundedRect(595-32-w-8,12,w+8,h,4,4,'F');d.addImage(LOGO,'JPEG',595-32-w-4,14,w,h-4)}catch(e){}}}
 // 29/11/2026 (décision de l'utilisateur) : tous les rapports ont la page de garde du rapport quotidien du 27/11, avec leur propre titre
 let COUV=null;
-async function couverture(d,titre,marque,periode){if(!COUV)COUV={v:await imgData('img/logo-viral.jpg'),s:await imgData('img/logo-sodeci.jpg'),c:await imgData('img/logo-cie.jpg'),b:await imgData('img/couverture.jpg')};
- const W=595,H=842,put=(im,x,y,w,h,keep=true)=>{if(!im)return;try{if(keep){const p=d.getImageProperties(im),s=Math.min(w/p.width,h/p.height),dw=p.width*s,dh=p.height*s;d.addImage(im,'JPEG',x+(w-dw)/2,y+(h-dh)/2,dw,dh)}else d.addImage(im,'JPEG',x,y,w,h)}catch(e){}};
- put(COUV.v,24,22,154,110);d.setTextColor(0);d.setFont('helvetica','bold');d.setFontSize(20);d.text(clean(titre),W-24,74,{align:'right'});d.text(clean('Veille E-réputationnelle'),W-24,100,{align:'right'});
- d.setFillColor(192,0,0);d.rect(0,158,W,108,'F');d.setTextColor(255);d.setFont('helvetica','normal');d.setFontSize(11);
- const now=new Date(),dt=String(now.getDate()).padStart(2,'0')+'/'+String(now.getMonth()+1).padStart(2,'0')+'/'+now.getFullYear();
- ['Émis par : Viral Sarl','Marque :','   - '+marque].forEach((t,i)=>d.text(clean(t),24,184+i*17));
- d.text(clean('Date : '+dt),W-24,184,{align:'right'});d.text(clean('Période : '+periode),W-24,201,{align:'right'});d.setFont('helvetica','bold');d.setFontSize(13);d.text('CONFIDENTIEL',W-24,246,{align:'right'});
- put(COUV.s,44,276,231,97);put(COUV.c,320,276,231,97);put(COUV.b,0,383,W,H-383,false);d.setTextColor(30);d.addPage()}
+// 30/11/2026 : couverture orange du rapport quotidien (modèle v4, au nom de la CIE), avec le titre propre à chaque rapport
+async function couverture(d,titre,marque,periode){if(!COUV)COUV={c:await imgData('img/logo-cie.jpg'),o:await imgData('img/couverture-orange.jpg')};
+ const W=595,H=842,mm=2.8346,put=(im,x,y,w,h,keep=true)=>{if(!im)return;try{if(keep){const p=d.getImageProperties(im),s=Math.min(w/p.width,h/p.height),dw=p.width*s,dh=p.height*s;d.addImage(im,'JPEG',x,y+(h-dh)/2,dw,dh)}else d.addImage(im,'JPEG',x,y,w,h)}catch(e){}};
+ const JS=['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'],MO=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'],n=new Date();
+ put(COUV.c,26*mm,22*mm,40*mm,15*mm);d.setFont('helvetica','bold');d.setFontSize(8.5);d.setTextColor(224,112,0);d.text('DOCUMENT CONFIDENTIEL',W-26*mm,27*mm,{align:'right'});
+ d.setFont('helvetica','normal');d.setTextColor(70);d.text(clean('Usage interne · diffusion restreinte'),W-26*mm,32*mm,{align:'right'});
+ d.setDrawColor(230,227,222);d.setLineWidth(.6);d.line(26*mm,50*mm,W-26*mm,50*mm);d.setTextColor(30);d.setFont('helvetica','bold');d.setFontSize(12);
+ d.text(clean(JS[n.getDay()]+' '+n.getDate()+' '+MO[n.getMonth()]+' '+n.getFullYear()),26*mm,59*mm);d.setFont('helvetica','normal');d.setFontSize(9.5);d.setTextColor(70);
+ d.text(clean('Période couverte : '+periode),26*mm,65*mm);if(marque)d.text(clean('Marque : '+marque),26*mm,70*mm);
+ const y0=82*mm;if(COUV.o)put(COUV.o,0,y0,W,H-y0,false);else{d.setFillColor(245,127,0);d.rect(0,y0,W,H-y0,'F')}
+ d.setTextColor(255,230,204);d.setFont('helvetica','bold');d.setFontSize(9);d.setCharSpace(2.6);d.text(clean('PLATEFORME DE VEILLE RÉSEAUX SOCIAUX'),26*mm,y0+18*mm);d.setCharSpace(0);
+ d.setTextColor(255);d.setFont('times','bold');d.setFontSize(40);const L=d.splitTextToSize(clean(titre),W-52*mm);d.text(L.slice(0,3),26*mm,y0+34*mm,{lineHeightFactor:1.08});
+ const yl=y0+34*mm+(Math.min(L.length,3)-1)*40*1.08+12*mm;d.setFillColor(255);d.rect(26*mm,yl,30*mm,1.2*mm,'F');d.setFillColor(30,154,62);d.rect(56*mm,yl,10*mm,1.2*mm,'F');
+ d.setTextColor(30);d.addPage()}
 let FMT='pdf';
 let WIN=null;function preOuvrir(){try{WIN=window.open('','_blank');if(WIN)WIN.document.write('<p style="font-family:sans-serif;padding:20px">Génération du rapport…</p>')}catch(e){WIN=null}}
 function pieds(d){const n=d.internal.getNumberOfPages(),now=new Date(),t=now.toLocaleDateString('fr-FR')+' à '+now.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
- for(let i=2;i<=n;i++){d.setPage(i);d.setDrawColor(220);d.line(32,818,563,818);d.setFont('helvetica','normal');d.setFontSize(8);d.setTextColor(120);d.text(clean('Généré le '+t),32,830);d.text('Page '+i+' / '+n,563,830,{align:'right'})}d.setTextColor(30)}
+ for(let i=2;i<=n;i++){d.setPage(i);d.setDrawColor(230,227,222);d.line(32,818,563,818);d.setFont('helvetica','bold');d.setFontSize(7.5);d.setTextColor(224,112,0);d.text('Document confidentiel',32,830);const w=d.getTextWidth('Document confidentiel ');d.setFont('helvetica','normal');d.setTextColor(90);d.text(clean('· usage interne · généré le '+t),32+w,830);d.text(i+' / '+n,563,830,{align:'right'})}d.setTextColor(30)}
 // 29/11/2026 : chaque rapport se télécharge en PDF ou en PowerPoint (une diapositive par page, identique au PDF)
 function chargerScript(src){return new Promise((ok,ko)=>{if(document.querySelector('script[src="'+src+'"]'))return ok();const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=ko;document.head.appendChild(s)})}
 async function pdfVersPptx(buf,nom){toast('Préparation du PowerPoint…');
