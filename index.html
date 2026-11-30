@@ -860,6 +860,12 @@ function nouveauJour(){const j=isoD(new Date());if(j===D.jour)return;const old=D
 async function rafraichir(){if($('#app').hidden)return;try{MAJ=Date.now();REF=new Date();nouveauJour();await charger();tout()}catch(e){}}
 // 29/11 : actualisation au rythme des collectes (les plus rapides tournent toutes les 10 minutes) : toutes les 5 minutes, et dès le retour sur l'onglet si les données ont plus de 5 minutes
 setInterval(()=>{if(document.visibilityState==='visible')rafraichir()},300000);
+// 30/11/2026 10h12 (décision de l'utilisateur) : mise à jour automatique à chaque nouvelle remontée (temps réel), en plus du rafraîchissement de secours toutes les 5 min
+let __rt=null;function tempsReel(){try{if(window.__canal)return;window.__canal=SB.channel('nouvelles-remontees')
+ .on('postgres_changes',{event:'INSERT',schema:'public',table:'publications'},()=>{clearTimeout(__rt);__rt=setTimeout(()=>rafraichir(),4000)})
+ .subscribe(st=>{if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'||st==='CLOSED'){try{SB.removeChannel(window.__canal)}catch(e){}window.__canal=null;setTimeout(tempsReel,30000)}})}catch(e){window.__canal=null}}
+SB.auth.onAuthStateChange((ev,sess)=>{if(sess){try{SB.realtime.setAuth(sess.access_token)}catch(e){}tempsReel()}});
+setTimeout(()=>{SB.auth.getSession().then(({data})=>{if(data&&data.session)tempsReel()})},2000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&typeof MAJ!=='undefined'&&Date.now()-MAJ>300000)rafraichir()});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-MAJ>300000)rafraichir()});
 demarrer();
