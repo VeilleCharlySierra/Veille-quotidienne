@@ -855,7 +855,9 @@ function tout(){bord();fillSel();pubsR();attR();suivR();panR();offR();chkR()}
 $('#ram').onchange=chkR;
 // Rafraîchissement automatique des données : toutes les 10 minutes, et au retour sur l'onglet si les données ont plus de 5 minutes
 let MAJ=Date.now();
-async function rafraichir(){if($('#app').hidden)return;try{MAJ=Date.now();REF=new Date();await charger();tout()}catch(e){}}
+// 30/11/2026 : la page restée ouverte passe au nouveau jour (à minuit UTC) au lieu de garder la date de son ouverture
+function nouveauJour(){const j=isoD(new Date());if(j===D.jour)return;const old=D.jour;D.jour=j;D.jour_fr=j.split('-').reverse().join('/');today=new Date(j+'T12:00:00Z');if($('#d2')&&$('#d2').value===old)$('#d2').value=j}
+async function rafraichir(){if($('#app').hidden)return;try{MAJ=Date.now();REF=new Date();nouveauJour();await charger();tout()}catch(e){}}
 // 29/11 : actualisation au rythme des collectes (les plus rapides tournent toutes les 10 minutes) : toutes les 5 minutes, et dès le retour sur l'onglet si les données ont plus de 5 minutes
 setInterval(()=>{if(document.visibilityState==='visible')rafraichir()},300000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&typeof MAJ!=='undefined'&&Date.now()-MAJ>300000)rafraichir()});
