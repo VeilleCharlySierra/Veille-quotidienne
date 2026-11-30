@@ -672,7 +672,7 @@ const clean=s=>String(s??'').replace(/[‘’]/g,"'").replace(/[“”]/g,'"').r
 function libs(){if(!window.jspdf||!window.html2canvas){toast('Chargement des outils PDF impossible : vérifiez la connexion.');return false}return true}
 let LOGO=null;
 async function entete(d,titre,sous){d.setFillColor(247,127,0);d.rect(0,0,595,64,'F');d.setTextColor(255);d.setFont('helvetica','bold');d.setFontSize(17);d.text(clean(titre),32,34);d.setFont('helvetica','normal');d.setFontSize(10);d.text(clean(sous),32,52);d.setTextColor(30);
- if(!LOGO)LOGO=await imgData('img/logo-viral.jpg');if(LOGO){try{const pr=d.getImageProperties(LOGO);const h=40,w=h*pr.width/pr.height;d.setFillColor(255,255,255);d.roundedRect(595-32-w-8,12,w+8,h,4,4,'F');d.addImage(LOGO,'JPEG',595-32-w-4,14,w,h-4)}catch(e){}}}
+ if(!LOGO)LOGO=await imgData('img/logo-cie.jpg');if(LOGO){try{const pr=d.getImageProperties(LOGO);const h=40,w=h*pr.width/pr.height;d.setFillColor(255,255,255);d.roundedRect(595-32-w-8,12,w+8,h,4,4,'F');d.addImage(LOGO,'JPEG',595-32-w-4,14,w,h-4)}catch(e){}}}
 // 29/11/2026 (décision de l'utilisateur) : tous les rapports ont la page de garde du rapport quotidien du 27/11, avec leur propre titre
 let COUV=null;
 // 30/11/2026 : couverture orange du rapport quotidien (modèle v4, au nom de la CIE), avec le titre propre à chaque rapport
