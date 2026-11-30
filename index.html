@@ -294,7 +294,8 @@ td .del{background:none;border:0;color:var(--bad);cursor:pointer;font-weight:700
       <div class="row"><input type="date" id="rj"><select id="fmtj" title="Format"><option value="pdf">PDF</option><option value="pptx">PowerPoint</option></select><button class="primary" onclick="FMT=$('#fmtj').value;pdfJour()">Télécharger</button></div></div>
     <div class="panel rep"><h3>Rapport personnalisé</h3><p class="small" style="margin:0">Copie du tableau de bord pour la période et la marque choisies.</p>
       <div class="row"><input type="date" id="rp1"> → <input type="date" id="rp2"></div>
-      <div class="row"><select id="rpm"><option>CIE</option><option>SODECI</option></select><select id="fmtp" title="Format"><option value="pdf">PDF</option><option value="pptx">PowerPoint</option></select><button class="primary" onclick="FMT=$('#fmtp').value;if(FMT==='pdf')preOuvrir();pdfPerso()">Générer</button></div></div>
+      <div class="row"><details id="rthd" class="thd" ontoggle="if(this.open)listeThemesRap()"><summary id="rths">Tous les thèmes</summary><div id="rthl"></div></details></div>
+      <div class="row"><select id="rpm" onchange="RTHS.clear();listeThemesRap()"><option>CIE</option><option>SODECI</option></select><select id="fmtp" title="Format"><option value="pdf">PDF</option><option value="pptx">PowerPoint</option></select><button class="primary" onclick="FMT=$('#fmtp').value;if(FMT==='pdf')preOuvrir();pdfPerso()">Générer</button></div></div>
     <div class="panel rep"><h3>Rapport points d'attention</h3><p class="small" style="margin:0">Choisissez les thématiques et publications ; le rapport reprend leurs fiches telles qu'affichées.</p>
       <div class="row"><select id="ram" onchange="chkR()"><option>CIE</option><option>SODECI</option></select></div>
       <div class="chk" id="rachk"></div>
@@ -466,7 +467,11 @@ function frd(s){const[y,m,d]=s.split('-');return d+'/'+m+'/'+y}
 let P='1';let today=new Date();const iso=d=>d.toISOString().slice(0,10);
 function rangeDays(){if(P==='c')return[$('#d1').value||D.jour,$('#d2').value||D.jour];const a=new Date(today);a.setUTCDate(a.getUTCDate()-(+P-1));return[iso(a),D.jour]}
 // 30/11/2026 : onglet « Par thème » du tableau de bord (statistiques de chaque thème, et tout le tableau de bord pour un thème choisi)
-let THS=new Set();
+let THS=new Set(),RTHS=new Set();
+function listeThemesRap(){const m=$('#rpm').value;const opts=[...new Set(allRows().filter(r=>r.marque===m).map(r=>r.theme).filter(Boolean))].sort();
+ $('#rthl').innerHTML='<label><input type="checkbox" data-tous'+(RTHS.size?'':' checked')+'> <b>Tous les thèmes</b></label>'+opts.map(o=>`<label><input type="checkbox" data-th="${esc(o)}"${RTHS.has(o)?' checked':''}> ${esc(o)}</label>`).join('');
+ $('#rths').textContent=!RTHS.size?'Tous les thèmes':RTHS.size===1?[...RTHS][0]:RTHS.size+' thèmes';
+ $$('#rthl input').forEach(c=>c.onchange=()=>{if(c.hasAttribute('data-tous'))RTHS.clear();else c.checked?RTHS.add(c.dataset.th):RTHS.delete(c.dataset.th);listeThemesRap()})}
 function listeThemes(){const opts=[...new Set(allRows().filter(r=>r.marque===M).map(r=>r.theme).filter(Boolean))].sort();
  [...THS].forEach(t=>{if(!opts.includes(t))THS.delete(t)});
  $('#thl').innerHTML='<label><input type="checkbox" data-tous'+(THS.size?'':' checked')+'> <b>Tous les thèmes</b></label>'+opts.map(o=>`<label><input type="checkbox" data-th="${esc(o)}"${THS.has(o)?' checked':''}> ${esc(o)}</label>`).join('');
@@ -521,7 +526,7 @@ function carte(ls,el){el=el||'#carte';const G=D.geo;let abj=0,pts=[];ls.forEach(
  $(el).innerHTML=s+'</svg>'+(tous.length>n?`<div class="small" style="text-align:center">Survoler un point pour voir sa localité (${tous.length-n} sans étiquette).</div>`:'')}
 $$('#per button').forEach(b=>b.onclick=()=>{P=b.dataset.p;$$('#per button').forEach(x=>x.classList.toggle('on',x===b));$('#perc').hidden=P!=='c';bord()});
 $('#d1').onchange=$('#d2').onchange=bord;
-document.addEventListener('click',e=>{const d=$('#thd');if(d&&d.open&&!d.contains(e.target))d.open=false});
+document.addEventListener('click',e=>{['#thd','#rthd'].forEach(k=>{const d=$(k);if(d&&d.open&&!d.contains(e.target))d.open=false})});
 
 // ---------- Publications (tranches 0-24 h, 24-48 h, 48-72 h) ----------
 const TRL=['dernières 24 heures','de 24 à 48 heures avant','de 48 à 72 heures avant'];
@@ -728,9 +733,10 @@ async function pdfJour(){const f=D.rapports[$('#rj').value];if(!f)return toast('
  if(FMT==='pptx'){FMT='pdf';const {data,error}=await SB.storage.from('rapports').createSignedUrl(f,600);if(error)return toast('Rapport indisponible : '+error.message);
   try{const buf=await (await fetch(data.signedUrl)).arrayBuffer();await pdfVersPptx(buf,f.split('/').pop().replace(/\.pdf$/i,'')+'.pptx');log('Rapport','Rapport journalier du '+frd($('#rj').value)+' (PowerPoint)')}catch(e){toast('PowerPoint impossible : '+(e.message||e))}return}const w=window.open('','_blank');const {data,error}=await SB.storage.from('rapports').createSignedUrl(f,600);if(error){if(w)w.close();return toast('Rapport indisponible : '+error.message)}if(w)w.location.href=data.signedUrl;else location.href=data.signedUrl;log('Rapport','Rapport journalier du '+frd($('#rj').value))}
 async function pdfPerso(){const a=$('#rp1').value,b=$('#rp2').value,m=$('#rpm').value;const keep=[P,M,$('#d1').value,$('#d2').value,new Set(THS)];
- THS.clear();P='c';M=m;document.body.className=m;$('#d1').value=a;$('#d2').value=b;bord();const sec=$('#bord');const was=sec.classList.contains('on');sec.classList.add('on');
- await captureToPdf([$('#bordc')],'Rapport personnalisé',m+' - du '+frd(a)+' au '+frd(b),'Rapport_personnalise_'+m+'_'+a+'_'+b+'.pdf',m,'du '+frd(a)+' au '+frd(b));
- if(!was)sec.classList.remove('on');[P,M]=keep;$('#d1').value=keep[2];$('#d2').value=keep[3];THS=keep[4];document.body.className=M;bord();log('Rapport','Rapport personnalisé '+m)}
+ THS=new Set(RTHS);P='c';M=m;document.body.className=m;$('#d1').value=a;$('#d2').value=b;bord();const sec=$('#bord');const was=sec.classList.contains('on');sec.classList.add('on');
+ const tl=RTHS.size?' · '+(RTHS.size===1?'thème « '+[...RTHS][0]+' »':'thèmes : '+[...RTHS].join(', ')):'';
+ await captureToPdf([$('#bordc')],'Rapport personnalisé',m+' - du '+frd(a)+' au '+frd(b)+tl,'Rapport_personnalise_'+m+'_'+a+'_'+b+'.pdf',m,'du '+frd(a)+' au '+frd(b)+tl);
+ if(!was)sec.classList.remove('on');[P,M]=keep;$('#d1').value=keep[2];$('#d2').value=keep[3];THS=keep[4];document.body.className=M;bord();log('Rapport','Rapport personnalisé '+m+tl)}
 function chkR(){const m=$('#ram').value;$('#rachk').innerHTML='<b class="small">Thématiques</b>'+(D.themes_att.filter(t=>t.marque===m).map(t=>`<label><input type="checkbox" data-th="${esc(t.theme)}" checked> ${esc(t.theme)}</label>`).join('')||'<span class="small">Aucune</span>')+
  '<b class="small" style="margin-top:6px">Publications</b>'+(D.att.filter(a=>a.marque===m).map((a,i)=>`<label><input type="checkbox" data-pu="${esc(a.lien)}" checked> ${esc(a.auteur)} – ${esc(a.titre.slice(0,60))}</label>`).join('')||'<span class="small">Aucune</span>')}
 async function pdfAtt(){const m=$('#ram').value;const ths=$$('#rachk [data-th]:checked').map(x=>x.dataset.th),pus=$$('#rachk [data-pu]:checked').map(x=>x.dataset.pu);if(!ths.length&&!pus.length)return toast('Cochez au moins un élément.');
