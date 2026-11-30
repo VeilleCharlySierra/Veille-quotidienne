@@ -162,6 +162,7 @@ td .del{background:none;border:0;color:var(--bad);cursor:pointer;font-weight:700
 #toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--fg);color:var(--panel);padding:10px 16px;border-radius:8px;font-size:.9rem;display:none;z-index:30;max-width:calc(100% - 32px)}
 @media (max-width:700px){nav.tabs .wrap{flex-wrap:wrap}.mtabs{margin-left:0}}
 .capture .bar,.capture .noprint{display:none!important}
+.thd{display:inline-block;position:relative;vertical-align:middle}.thd summary{cursor:pointer;list-style:none;border:1px solid var(--line,#ccc);border-radius:8px;padding:6px 10px;background:var(--panel,#fff)}.thd summary::-webkit-details-marker{display:none}.thd summary::after{content:" ▾"}.thd>div{position:absolute;z-index:20;margin-top:4px;background:var(--panel,#fff);border:1px solid var(--line,#ccc);border-radius:8px;padding:8px 10px;min-width:260px;max-height:320px;overflow:auto;box-shadow:0 6px 20px rgba(0,0,0,.15)}.thd label{display:block;padding:3px 0;white-space:nowrap;cursor:pointer}
 </style>
 </head>
 <body class="CIE">
@@ -204,15 +205,10 @@ td .del{background:none;border:0;color:var(--bad);cursor:pointer;font-weight:700
 <section class="tab on" id="bord">
   <div class="bar">
     <div class="seg" id="per"><button data-p="1" class="on">Aujourd'hui</button><button data-p="7">7 jours</button><button data-p="30">30 jours</button><button data-p="90">3 mois</button><button data-p="365">1 an</button><button data-p="c">Personnalisée</button></div>
-    <span id="perc" hidden><input type="date" id="d1"> → <input type="date" id="d2"></span>
-  </div>
-  <div class="bar" style="margin-top:-4px">
-    <div class="seg" id="bvue"><button data-v="g" class="on">Vue d’ensemble</button><button data-v="t">Par thème</button></div>
-    <select id="bth" hidden><option value="">Tous les thèmes</option></select>
+    <span id="perc" hidden><input type="date" id="d1"> → <input type="date" id="d2"> <details id="thd" class="thd"><summary id="ths">Tous les thèmes</summary><div id="thl"></div></details></span>
   </div>
   <div id="bordc" class="grid">
     <div class="small" id="pertxt"></div>
-    <div class="panel" id="parth" hidden><h3>Statistiques par thème</h3><div style="overflow-x:auto"><table class="tbl" id="parthT"></table></div><p class="note">Cliquer sur un thème pour afficher tout le tableau de bord de ce thème. Évolution : comparaison avec la période précédente de même durée.</p></div>
     <div class="grid g4" id="kpis"></div>
     <div class="grid g2" id="sensint"></div>
     <div class="panel" id="evo"><h3>Évolution sur la période</h3><div id="evosvg"></div><p class="note">Publications par jour. Les jours sans veille apparaissent vides.</p></div>
@@ -413,7 +409,7 @@ async function charger(){
  const R={};(rl.data||[]).forEach(r=>{(R[r.publication_id]=R[r.publication_id]||[]).push({h:fh(r.releve_le),jaime:r.jaime,com:r.com,part:r.part})});D.R=R;
  const sem=Date.now()-7*86400000;
  const j24=Date.now()-86400000;
- D.att=P.filter(x=>x.point_attention&&(x.statut_alerte!=='Alerte close'||!x.surveillance_finie_le)).map(x=>({id:x.id,type:'pub',marque:x.marque,pf:x.plateforme,auteur:x.auteur||'',titre:m20(x.texte)||x.lien||'',lien:x.lien,img:urls[x.capture]||'',raisons:x.motifs&&x.motifs.length?x.motifs:['Point d’attention'],depuis:fh(x.attention_depuis||x.remontee_le),pub:x.publiee_le?fh(x.publiee_le):'',statut:({'Suivi toutes les heures':'Suivi renforcé','Suivi toutes les 2 heures':'Suivi régulier'})[x.statut_alerte||'Suivi toutes les heures']||x.statut_alerte,actif:x.statut_alerte!=='Alerte close',officiel:x.type==='officiel',clos:x.alerte_close_le?fh(x.alerte_close_le):'',retrait:x.alerte_close_le?fh(new Date(new Date(x.alerte_close_le).getTime()+12*3600e3).toISOString()):'',epingle:!!x.epingle,sens:x.sens,mots:x.mots,releves:(R[x.id]&&R[x.id].length)?R[x.id]:[{h:fh(x.remontee_le),jaime:x.jaime,com:x.com,part:x.part}]}));
+ D.att=P.filter(x=>x.point_attention&&(x.statut_alerte!=='Alerte close'||!x.surveillance_finie_le)).map(x=>({id:x.id,type:'pub',marque:x.marque,th:x.theme,pf:x.plateforme,auteur:x.auteur||'',titre:m20(x.texte)||x.lien||'',lien:x.lien,img:urls[x.capture]||'',raisons:x.motifs&&x.motifs.length?x.motifs:['Point d’attention'],depuis:fh(x.attention_depuis||x.remontee_le),pub:x.publiee_le?fh(x.publiee_le):'',statut:({'Suivi toutes les heures':'Suivi renforcé','Suivi toutes les 2 heures':'Suivi régulier'})[x.statut_alerte||'Suivi toutes les heures']||x.statut_alerte,actif:x.statut_alerte!=='Alerte close',officiel:x.type==='officiel',clos:x.alerte_close_le?fh(x.alerte_close_le):'',retrait:x.alerte_close_le?fh(new Date(new Date(x.alerte_close_le).getTime()+12*3600e3).toISOString()):'',epingle:!!x.epingle,sens:x.sens,mots:x.mots,releves:(R[x.id]&&R[x.id].length)?R[x.id]:[{h:fh(x.remontee_le),jaime:x.jaime,com:x.com,part:x.part}]}));
  D.att.forEach(a=>{a.urg=urgence(a.releves)});D.att.sort((u,v)=>(v.epingle-u.epingle)||(v.actif-u.actif)||((v.statut==='Suivi renforcé')-(u.statut==='Suivi renforcé'))||(v.urg-u.urg));
  D.themes_att=(th.data||[]).filter(t=>t.actif).map(t=>{const xs=P.filter(x=>x.type==='remontee'&&x.marque===t.marque&&x.theme===t.theme&&new Date(x.remontee_le)>=new Date(t.depuis));const rel=t.releves||[];const n=rel.length;
   return{marque:t.marque,theme:t.theme,raison:t.raison||'Thématique en alerte',depuis:fh(t.depuis),n:xs.length,inter:xs.reduce((s,x)=>s+(x.jaime||0)+(x.com||0)+(x.part||0),0),neg:xs.length?Math.round(100*xs.filter(x=>x.sentiment==='Négatif').length/xs.length):0,evol:n>1&&rel[n-2].n?Math.round(100*(rel[n-1].n-rel[n-2].n)/rel[n-2].n):null,releves:rel.slice(-6)}});
@@ -470,31 +466,26 @@ function frd(s){const[y,m,d]=s.split('-');return d+'/'+m+'/'+y}
 let P='1';let today=new Date();const iso=d=>d.toISOString().slice(0,10);
 function rangeDays(){if(P==='c')return[$('#d1').value||D.jour,$('#d2').value||D.jour];const a=new Date(today);a.setUTCDate(a.getUTCDate()-(+P-1));return[iso(a),D.jour]}
 // 30/11/2026 : onglet « Par thème » du tableau de bord (statistiques de chaque thème, et tout le tableau de bord pour un thème choisi)
-let BV='g';
-function parTheme(a,b,tous){const L=Math.round((new Date(b)-new Date(a))/864e5)+1,pb=new Date(new Date(a+'T12:00:00Z').getTime()-L*864e5),pa=new Date(pb.getTime()-(L-1)*864e5);
- const prev=allRows().filter(r=>r.marque===M&&r.jour>=iso(pa)&&r.jour<=iso(pb));const G={};
- tous.forEach(r=>{const g=G[r.theme]=G[r.theme]||{n:0,neg:0,i:0,li:{},p:0};g.n++;if(r.sentiment==='Négatif')g.neg++;g.i+=inter(r);if(r.lieu&&r.lieu!=='Non localisé')g.li[r.lieu]=(g.li[r.lieu]||0)+1});
- prev.forEach(r=>{if(G[r.theme])G[r.theme].p++});const T=tous.length||1,sel=$('#bth').value;
- const lignes=Object.entries(G).sort((x,y)=>y[1].n-x[1].n).map(([t,g])=>{const ev=g.p?Math.round(100*(g.n-g.p)/g.p):null,li=Object.entries(g.li).sort((x,y)=>y[1]-x[1]).slice(0,3).map(([l,k])=>esc(l)+' ('+k+')').join(', ');
-  return `<tr class="cl${t===sel?' on':''}" data-th="${esc(t)}" style="cursor:pointer${t===sel?';background:var(--soft)':''}"><td><b>${esc(t)}</b></td><td style="text-align:right">${nf(g.n)}</td><td style="text-align:right">${Math.round(100*g.n/T)} %</td><td style="text-align:right">${Math.round(100*g.neg/g.n)} %</td><td style="text-align:right">${nf(g.i)}</td><td style="text-align:right">${ev===null?(g.p===0&&g.n?'nouveau':'–'):(ev>0?'+':'')+ev+' %'}</td><td>${li||'<span class="small">–</span>'}</td></tr>`}).join('');
- $('#parthT').innerHTML='<tr><th>Thème</th><th>Publications</th><th>Part</th><th>Négatives</th><th>Interactions</th><th>Évolution</th><th>Localités principales</th></tr>'+(lignes||'<tr><td colspan="7" class="small">Aucune publication sur la période.</td></tr>');
- $$('#parthT tr[data-th]').forEach(tr=>tr.onclick=()=>{$('#bth').value=$('#bth').value===tr.dataset.th?'':tr.dataset.th;bord()});
- const opts=[...new Set(allRows().filter(r=>r.marque===M).map(r=>r.theme).filter(Boolean))].sort();const v=$('#bth').value;
- $('#bth').innerHTML='<option value="">Tous les thèmes</option>'+opts.map(o=>`<option${o===v?' selected':''}>${esc(o)}</option>`).join('')}
+let THS=new Set();
+function listeThemes(){const opts=[...new Set(allRows().filter(r=>r.marque===M).map(r=>r.theme).filter(Boolean))].sort();
+ [...THS].forEach(t=>{if(!opts.includes(t))THS.delete(t)});
+ $('#thl').innerHTML='<label><input type="checkbox" data-tous'+(THS.size?'':' checked')+'> <b>Tous les thèmes</b></label>'+opts.map(o=>`<label><input type="checkbox" data-th="${esc(o)}"${THS.has(o)?' checked':''}> ${esc(o)}</label>`).join('');
+ $('#ths').textContent=!THS.size?'Tous les thèmes':THS.size===1?[...THS][0]:THS.size+' thèmes';
+ $$('#thl input').forEach(c=>c.onchange=()=>{if(c.hasAttribute('data-tous'))THS.clear();else c.checked?THS.add(c.dataset.th):THS.delete(c.dataset.th);bord()})}
 function bord(){
- const[a,b]=rangeDays();const tous=allRows().filter(r=>r.jour>=a&&r.jour<=b&&r.marque===M);const thSel=BV==='t'?$('#bth').value:'';const rows=thSel?tous.filter(r=>r.theme===thSel):tous;const ser=D.serie.filter(s=>s.jour>=a&&s.jour<=b);
- $('#bth').hidden=BV!=='t';$('#parth').hidden=BV!=='t';if(BV==='t')parTheme(a,b,tous);
- $('#pertxt').textContent=M+(thSel?' · thème « '+thSel+' »':'')+' · '+(a===b?'statistiques du '+frd(a)+(a===D.jour?' (aujourd’hui)':''):'du '+frd(a)+' au '+frd(b))+'.';
+ const[a,b]=rangeDays();const tous=allRows().filter(r=>r.jour>=a&&r.jour<=b&&r.marque===M);const thSel=P==='c'&&THS.size?THS:null;const rows=thSel?tous.filter(r=>thSel.has(r.theme)):tous;const ser=D.serie.filter(s=>s.jour>=a&&s.jour<=b);
+ if(P==='c')listeThemes();
+ $('#pertxt').textContent=M+(thSel?' · '+(thSel.size===1?'thème « '+[...thSel][0]+' »':'thèmes : '+[...thSel].join(', ')):'')+' · '+(a===b?'statistiques du '+frd(a)+(a===D.jour?' (aujourd’hui)':''):'du '+frd(a)+' au '+frd(b))+'.';
  const n=rows.length;/* même base que les autres indicateurs */const neg=rows.length?Math.round(100*rows.filter(r=>r.sentiment==='Négatif').length/rows.length):null;
  const th={};rows.forEach(r=>th[r.theme]=(th[r.theme]||0)+1);const ths=Object.entries(th).sort((x,y)=>y[1]-x[1]);
- const A=D.att.filter(t=>t.marque===M);
+ const A=D.att.filter(t=>t.marque===M&&(!thSel||thSel.has(t.th)));
  $('#kpis').innerHTML=`<div class="panel kpi"><span class="l">Publications</span><span class="v">${nf(n)}</span><span class="s">${M}</span></div>
  <div class="panel kpi"><span class="l">Publications négatives</span><span class="v">${neg==null?'–':neg+' %'}</span><span class="s">${rows.filter(r=>r.sentiment==='Négatif').length} sur ${rows.length}</span></div>
  <div class="panel kpi"><span class="l">Interactions</span><span class="v">${nf(rows.reduce((t,r)=>t+inter(r),0))}</span><span class="s">j'aime, commentaires, partages</span></div>
  <div class="panel kpi"><span class="l">Points d'attention</span><span style="display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px;justify-self:stretch"><span style="display:grid;justify-items:center"><span class="v">${A.filter(t=>t.actif).length}</span><span class="s">publications</span></span><span style="width:1px;align-self:stretch;background:var(--line)"></span><span style="display:grid;justify-items:center"><span class="v">${D.themes_att.filter(t=>t.marque===M).length}</span><span class="s">thématiques</span></span></span></div>
- ${thSel?`<div class="panel kpi"><span class="l">Part du thème</span><span class="v">${tous.length?Math.round(100*rows.length/tous.length)+' %':'–'}</span><span class="s">${rows.length} sur ${tous.length} publications</span></div>`:`<div class="panel kpi"><span class="l">Thème dominant</span><span class="v" style="font-size:1.15rem;padding-block:6px">${ths[0]?esc(ths[0][0]):'–'}</span><span class="s">${ths[0]?Math.round(100*ths[0][1]/rows.length)+' % des publications':''}</span></div>`}`;
+ <div class="panel kpi"><span class="l">Thème dominant</span><span class="v" style="font-size:1.15rem;padding-block:6px">${ths[0]?esc(ths[0][0]):'–'}</span><span class="s">${ths[0]?Math.round(100*ths[0][1]/rows.length)+' % des publications':''}</span></div>`;
  sensInter(rows);
- { const cs=(D.coms||[]).filter(c=>c.jour>=a&&c.jour<=b&&c.marque===M&&(!thSel||c.th===thSel));$('#sensint').firstElementChild.insertAdjacentHTML('afterend',sensComm(cs)); }
+ { const cs=(D.coms||[]).filter(c=>c.jour>=a&&c.jour<=b&&c.marque===M&&(!thSel||thSel.has(c.th)));$('#sensint').firstElementChild.insertAdjacentHTML('afterend',sensComm(cs)); }
  $('#evo').hidden=a===b;
  if(a!==b){const days=[];for(let d=new Date(a+'T12:00:00Z');iso(d)<=b;d.setUTCDate(d.getUTCDate()+1))days.push(iso(d));
   const W=900,H=220,pl=34,pb=26,pt=24;const parJ={};if(thSel)rows.forEach(r=>parJ[r.jour]=(parJ[r.jour]||0)+1);const val=dd=>{if(thSel){const s=D.serie.find(x=>x.jour===dd);return s&&s[M]?(parJ[dd]||0):(parJ[dd]||null)}const s=D.serie.find(x=>x.jour===dd);return s&&s[M]?s[M].n:null};
@@ -530,8 +521,7 @@ function carte(ls,el){el=el||'#carte';const G=D.geo;let abj=0,pts=[];ls.forEach(
  $(el).innerHTML=s+'</svg>'+(tous.length>n?`<div class="small" style="text-align:center">Survoler un point pour voir sa localité (${tous.length-n} sans étiquette).</div>`:'')}
 $$('#per button').forEach(b=>b.onclick=()=>{P=b.dataset.p;$$('#per button').forEach(x=>x.classList.toggle('on',x===b));$('#perc').hidden=P!=='c';bord()});
 $('#d1').onchange=$('#d2').onchange=bord;
-$$('#bvue button').forEach(x=>x.onclick=()=>{BV=x.dataset.v;$$('#bvue button').forEach(y=>y.classList.toggle('on',y===x));if(BV==='g')$('#bth').value='';bord()});
-$('#bth').onchange=bord;
+document.addEventListener('click',e=>{const d=$('#thd');if(d&&d.open&&!d.contains(e.target))d.open=false});
 
 // ---------- Publications (tranches 0-24 h, 24-48 h, 48-72 h) ----------
 const TRL=['dernières 24 heures','de 24 à 48 heures avant','de 48 à 72 heures avant'];
@@ -737,10 +727,10 @@ async function captureToPdf(nodes,titre,sous,nom,marque,periode){if(!libs())retu
 async function pdfJour(){const f=D.rapports[$('#rj').value];if(!f)return toast('Pas de rapport journalier pour ce jour.');
  if(FMT==='pptx'){FMT='pdf';const {data,error}=await SB.storage.from('rapports').createSignedUrl(f,600);if(error)return toast('Rapport indisponible : '+error.message);
   try{const buf=await (await fetch(data.signedUrl)).arrayBuffer();await pdfVersPptx(buf,f.split('/').pop().replace(/\.pdf$/i,'')+'.pptx');log('Rapport','Rapport journalier du '+frd($('#rj').value)+' (PowerPoint)')}catch(e){toast('PowerPoint impossible : '+(e.message||e))}return}const w=window.open('','_blank');const {data,error}=await SB.storage.from('rapports').createSignedUrl(f,600);if(error){if(w)w.close();return toast('Rapport indisponible : '+error.message)}if(w)w.location.href=data.signedUrl;else location.href=data.signedUrl;log('Rapport','Rapport journalier du '+frd($('#rj').value))}
-async function pdfPerso(){const a=$('#rp1').value,b=$('#rp2').value,m=$('#rpm').value;const keep=[P,M,$('#d1').value,$('#d2').value,BV,$('#bth').value];
- BV='t';$('#bth').value='';P='c';M=m;document.body.className=m;$('#d1').value=a;$('#d2').value=b;bord();const sec=$('#bord');const was=sec.classList.contains('on');sec.classList.add('on');
+async function pdfPerso(){const a=$('#rp1').value,b=$('#rp2').value,m=$('#rpm').value;const keep=[P,M,$('#d1').value,$('#d2').value,new Set(THS)];
+ THS.clear();P='c';M=m;document.body.className=m;$('#d1').value=a;$('#d2').value=b;bord();const sec=$('#bord');const was=sec.classList.contains('on');sec.classList.add('on');
  await captureToPdf([$('#bordc')],'Rapport personnalisé',m+' - du '+frd(a)+' au '+frd(b),'Rapport_personnalise_'+m+'_'+a+'_'+b+'.pdf',m,'du '+frd(a)+' au '+frd(b));
- if(!was)sec.classList.remove('on');[P,M]=keep;$('#d1').value=keep[2];$('#d2').value=keep[3];BV=keep[4];bord();$('#bth').value=keep[5];document.body.className=M;bord();log('Rapport','Rapport personnalisé '+m)}
+ if(!was)sec.classList.remove('on');[P,M]=keep;$('#d1').value=keep[2];$('#d2').value=keep[3];THS=keep[4];document.body.className=M;bord();log('Rapport','Rapport personnalisé '+m)}
 function chkR(){const m=$('#ram').value;$('#rachk').innerHTML='<b class="small">Thématiques</b>'+(D.themes_att.filter(t=>t.marque===m).map(t=>`<label><input type="checkbox" data-th="${esc(t.theme)}" checked> ${esc(t.theme)}</label>`).join('')||'<span class="small">Aucune</span>')+
  '<b class="small" style="margin-top:6px">Publications</b>'+(D.att.filter(a=>a.marque===m).map((a,i)=>`<label><input type="checkbox" data-pu="${esc(a.lien)}" checked> ${esc(a.auteur)} – ${esc(a.titre.slice(0,60))}</label>`).join('')||'<span class="small">Aucune</span>')}
 async function pdfAtt(){const m=$('#ram').value;const ths=$$('#rachk [data-th]:checked').map(x=>x.dataset.th),pus=$$('#rachk [data-pu]:checked').map(x=>x.dataset.pu);if(!ths.length&&!pus.length)return toast('Cochez au moins un élément.');
@@ -818,13 +808,13 @@ function panR(){const ext=M==='CIE'&&EXT&&EXT.actif;['pans','panz'].forEach(i=>{
  $('#panz').innerHTML='<option value="">Toutes</option>'+zs.map(z=>`<option${z===zv?' selected':''}>${esc(z)}</option>`).join('');
  const X=panSel(),cnt={};X.forEach(x=>{const c=x.commune||x.detail;cnt[c]=(cnt[c]||0)+1});const L=Object.entries(cnt).sort((a,b)=>b[1]-a[1]);
 
- const k=(l,v)=>`<span style="border:1px solid var(--line,#ddd);border-top:3px solid var(--brand);border-radius:8px;padding:4px 12px;background:var(--card,#fff);white-space:nowrap"><b style="font-size:17px">${v}</b> <span class="small">${l}</span></span>`;
+ const k=(l,v)=>`<span style="border:1px solid var(--line,#ddd);border-top:3px solid var(--brand);border-radius:8px;padding:4px 12px;background:var(--panel,#fff);white-space:nowrap"><b style="font-size:17px">${v}</b> <span class="small">${l}</span></span>`;
  $('#pank').innerHTML=k('signalements',X.length)+k('localités',L.length);
  $('#panevo').innerHTML=panEvo(X);carte(L,'#pancarte');$('#panabj').innerHTML=panAbj(L);
  $('#pant').innerHTML='<tr><th>Zone</th><th>Localité</th><th>Détail</th><th>Date</th><th>Source</th><th>Extrait</th><th>Lien</th></tr>'+(X.map(x=>`<tr><td>${esc(x.zone||'Sans zone')}</td><td>${esc(x.commune||'')}</td><td>${esc(x.detail||'')}</td><td>${fh(x.le)}</td><td>${x.source==='commentaire'?'Commentaire':'Publication'} · ${esc(x.plateforme||'')}</td><td>${esc((x.texte||'').slice(0,140))}</td><td>${x.lien?`<a href="${esc(x.lien)}" target="_blank" rel="noopener">${x.source==='commentaire'?'Publication commentée':'Voir la publication'}</a>`:''}</td></tr>`).join('')||'<tr><td colspan="7" class="empty">Aucune coupure signalée sur la période.</td></tr>')}
 // Pannes CIE après la bascule : statistiques lues sur la plateforme de signalement (relais serveur « stats-pannes »)
 async function panExt(){const d=+($('#panp').value||7),fin=new Date(),deb=new Date(fin.getTime()-d*86400000),cle=d+'|'+M;
- const k=(l,v)=>`<span style="border:1px solid var(--line,#ddd);border-top:3px solid var(--brand);border-radius:8px;padding:4px 12px;background:var(--card,#fff);white-space:nowrap"><b style="font-size:17px">${v}</b> <span class="small">${l}</span></span>`;
+ const k=(l,v)=>`<span style="border:1px solid var(--line,#ddd);border-top:3px solid var(--brand);border-radius:8px;padding:4px 12px;background:var(--panel,#fff);white-space:nowrap"><b style="font-size:17px">${v}</b> <span class="small">${l}</span></span>`;
  if(!EXTS||EXTK!==cle||Date.now()-EXTS._le>600000){$('#pank').innerHTML='<span class="small">Chargement…</span>';
   const {data,error}=await SB.functions.invoke('stats-pannes',{body:{depuis:deb.toISOString(),jusqua:fin.toISOString()}});
   if(error||!data||data.erreur){let m='';try{m=(await error.context.json()).erreur}catch(e){m=(data&&data.erreur)||''}
