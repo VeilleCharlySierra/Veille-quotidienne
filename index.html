@@ -295,7 +295,6 @@ td .del{background:none;border:0;color:var(--bad);cursor:pointer;font-weight:700
       <div class="row"><input type="date" id="rj"><select id="fmtj" title="Format"><option value="pdf">PDF</option><option value="pptx">PowerPoint</option></select><button class="primary" onclick="FMT=$('#fmtj').value;pdfJour()">Télécharger</button></div></div>
     <div class="panel rep"><h3>Rapport personnalisé</h3><p class="small" style="margin:0">Copie du tableau de bord pour la période et la marque choisies.</p>
       <div class="row"><input type="date" id="rp1"> → <input type="date" id="rp2"></div>
-      <div class="row"><label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="rill" checked> Illustrer chaque thème par ses publications</label></div>
       <div class="row"><details id="rthd" class="thd" ontoggle="if(this.open)listeThemesRap()"><summary id="rths">Tous les thèmes</summary><div id="rthl"></div></details></div>
       <div class="row"><select id="rpm" onchange="RTHS.clear();listeThemesRap()"><option>CIE</option><option>SODECI</option></select><select id="fmtp" title="Format"><option value="pdf">PDF</option><option value="pptx">PowerPoint</option></select><button class="primary" onclick="FMT=$('#fmtp').value;if(FMT==='pdf')preOuvrir();pdfPerso()">Générer</button></div></div>
     <div class="panel rep"><h3>Rapport points d'attention</h3><p class="small" style="margin:0">Choisissez les thématiques et publications ; le rapport reprend leurs fiches telles qu'affichées.</p>
@@ -725,14 +724,15 @@ async function pdfVersPptx(buf,nom){toast('Préparation du PowerPoint…');
 async function livrer(d,nom){pieds(d);
  if(FMT==='pptx'){FMT='pdf';if(WIN&&!WIN.closed)WIN.close();WIN=null;try{await pdfVersPptx(d.output('arraybuffer'),nom.replace(/\.pdf$/,'.pptx'))}catch(e){toast('PowerPoint impossible : '+(e.message||e))}return}
  const url=d.output('bloburl');if(WIN&&!WIN.closed){WIN.location.href=url}else{const a=document.createElement('a');a.href=url;a.download=nom;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}WIN=null}
-async function captureToPdf(nodes,titre,sous,nom,marque,periode,apres){if(!libs())return;toast('Génération du PDF…');const root=document.documentElement,prev=root.getAttribute('data-theme');root.setAttribute('data-theme','light');
+async function captureToPdf(nodes,titre,sous,nom,marque,periode,_x,entiers){if(!libs())return;toast('Génération du PDF…');const root=document.documentElement,prev=root.getAttribute('data-theme');root.setAttribute('data-theme','light');
  const{jsPDF}=window.jspdf;const d=new jsPDF({unit:'pt',format:'a4'});await couverture(d,titre,marque||M,periode||sous);await entete(d,titre,sous);let y=80;
  try{for(const n of nodes){n.classList.add('capture');const c=await html2canvas(n,{scale:2,backgroundColor:'#F4F5F3',useCORS:true});n.classList.remove('capture');
+  if(entiers){let w=531,h=c.height*w/c.width;const max=806-32;if(h>max){w=w*max/h;h=max}if(y+h>806){d.addPage();y=32}
+   d.addImage(c.toDataURL('image/jpeg',.9),'JPEG',32+(531-w)/2,y,w,h);y+=h+10;continue}
   const w=531,h=c.height*w/c.width;let off=0;while(off<h){const room=806-y;const part=Math.min(room,h-off);
    const sc=document.createElement('canvas');sc.width=c.width;sc.height=Math.round(part*c.width/w);sc.getContext('2d').drawImage(c,0,Math.round(off*c.width/w),c.width,sc.height,0,0,c.width,sc.height);
    d.addImage(sc.toDataURL('image/jpeg',.9),'JPEG',32,y,w,part);off+=part;y+=part+10;if(off<h||y>760){d.addPage();y=32}}}
-  if(apres){if(y!==32)d.addPage();await apres(d)}
-  else if(y===32&&d.internal.getNumberOfPages()>2)d.deletePage(d.internal.getNumberOfPages());
+  if(y===32&&d.internal.getNumberOfPages()>2)d.deletePage(d.internal.getNumberOfPages());
   await livrer(d,nom)}finally{if(prev)root.setAttribute('data-theme',prev);else root.removeAttribute('data-theme')}}
 async function pdfJour(){const f=D.rapports[$('#rj').value];if(!f)return toast('Pas de rapport journalier pour ce jour.');
  if(FMT==='pptx'){FMT='pdf';const {data,error}=await SB.storage.from('rapports').createSignedUrl(f,600);if(error)return toast('Rapport indisponible : '+error.message);
@@ -740,8 +740,7 @@ async function pdfJour(){const f=D.rapports[$('#rj').value];if(!f)return toast('
 async function pdfPerso(){const a=$('#rp1').value,b=$('#rp2').value,m=$('#rpm').value;const keep=[P,M,$('#d1').value,$('#d2').value,new Set(THS)];
  THS=new Set(RTHS);P='c';M=m;document.body.className=m;$('#d1').value=a;$('#d2').value=b;bord();const sec=$('#bord');const was=sec.classList.contains('on');sec.classList.add('on');
  const tl=RTHS.size?' · '+(RTHS.size===1?'thème « '+[...RTHS][0]+' »':'thèmes : '+[...RTHS].join(', ')):'';
- const ill=$('#rill').checked?allRows().filter(r=>r.marque===m&&r.jour>=a&&r.jour<=b&&(!RTHS.size||RTHS.has(r.theme))):null;
- await captureToPdf([$('#bordc')],'Rapport personnalisé',m+' - du '+frd(a)+' au '+frd(b)+tl,'Rapport_personnalise_'+m+'_'+a+'_'+b+'.pdf',m,'du '+frd(a)+' au '+frd(b)+tl,ill&&ill.length?(d=>illustrer(d,ill,m,3)):null);
+ await captureToPdf([...$('#bordc').children].filter(n=>n.offsetHeight>0),'Rapport personnalisé',m+' - du '+frd(a)+' au '+frd(b)+tl,'Rapport_personnalise_'+m+'_'+a+'_'+b+'.pdf',m,'du '+frd(a)+' au '+frd(b)+tl,null,true);
  if(!was)sec.classList.remove('on');[P,M]=keep;$('#d1').value=keep[2];$('#d2').value=keep[3];THS=keep[4];document.body.className=M;bord();log('Rapport','Rapport personnalisé '+m+tl)}
 function chkR(){const m=$('#ram').value;$('#rachk').innerHTML='<b class="small">Thématiques</b>'+(D.themes_att.filter(t=>t.marque===m).map(t=>`<label><input type="checkbox" data-th="${esc(t.theme)}" checked> ${esc(t.theme)}</label>`).join('')||'<span class="small">Aucune</span>')+
  '<b class="small" style="margin-top:6px">Publications</b>'+(D.att.filter(a=>a.marque===m).map((a,i)=>`<label><input type="checkbox" data-pu="${esc(a.lien)}" checked> ${esc(a.auteur)} – ${esc(a.titre.slice(0,60))}</label>`).join('')||'<span class="small">Aucune</span>')}
@@ -750,24 +749,6 @@ async function pdfAtt(){const m=$('#ram').value;const ths=$$('#rachk [data-th]:c
  box.innerHTML=(ths.length?`<div class="panel" style="margin-bottom:12px"><h3>Thématiques en point d'attention</h3>${D.themes_att.filter(t=>t.marque===m&&ths.includes(t.theme)).map(thCard).join('')}</div>`:'')+`<div class="grid">${D.att.filter(a=>a.marque===m&&pus.includes(a.lien)).map(attCard).join('')}</div>`;
  await captureToPdf([box],"Rapport points d'attention",m+' - semaine au '+D.jour_fr,'Rapport_points_attention_'+m+'.pdf',m,'semaine au '+D.jour_fr);box.remove();M=keep;document.body.className=M;log('Rapport','Rapport points d’attention '+m)}
 async function imgData(src){try{const r=await fetch(src);const b=await r.blob();return await new Promise(ok=>{const f=new FileReader();f.onload=()=>ok(f.result);f.readAsDataURL(b)})}catch(e){return null}}
-// publications d'illustration : pour chaque thème, les publications les plus engagées qui ont une capture
-async function illustrer(d,rows,m,parTh){const BR=m==='CIE'?[232,116,0]:[0,160,74];const G={};rows.forEach(r=>(G[r.theme]=G[r.theme]||[]).push(r));
- const ths=Object.entries(G).sort((a,b)=>b[1].length-a[1].length);let y=40;
- d.setFont('helvetica','bold');d.setFontSize(14);d.setTextColor(30);d.text('Publications illustratives par thème',32,y);y+=22;
- const cw=165,gap=18,capH=50;
- for(const [th,L0] of ths){const L=L0.filter(r=>r.img).sort((a,b)=>inter(b)-inter(a)).slice(0,parTh);if(!L.length)continue;
-  const imgs=[];for(const r of L)imgs.push(await Promise.race([imgData(r.img),new Promise(z=>setTimeout(()=>z(null),5000))]));
-  const ok=L.map((r,i)=>[r,imgs[i]]).filter(x=>x[1]);if(!ok.length)continue;
-  const hs=ok.map(([,im])=>{try{const p=d.getImageProperties(im);return Math.min(220,cw*p.height/p.width)}catch(e){return 120}});const rh=Math.max(...hs)+capH;
-  if(y+24+rh>806){d.addPage();y=40}
-  d.setFillColor(...BR);d.rect(32,y-9,3,12,'F');d.setFont('helvetica','bold');d.setFontSize(11);d.setTextColor(30);d.text(clean(th),40,y);const tw=d.getTextWidth(clean(th));
-  d.setFont('helvetica','normal');d.setFontSize(8.5);d.setTextColor(110);d.text(clean(L0.length+' publication'+(L0.length>1?'s':'')+' sur la période'),40+tw+10,y);y+=12;
-  ok.forEach(([r,im],j)=>{const x=32+j*(cw+gap);try{d.addImage(im,'JPEG',x,y,cw,hs[j])}catch(e){}d.setDrawColor(215);d.rect(x,y,cw,hs[j]);
-   let cy=y+hs[j]+11;d.setTextColor(30);d.setFont('helvetica','bold');d.setFontSize(8.5);d.text(d.splitTextToSize(clean(r.auteur),cw)[0],x,cy);cy+=10;
-   d.setFont('helvetica','normal');d.setFontSize(7.5);d.setTextColor(90);d.text(d.splitTextToSize(clean(r.lieu+' · '+(r.pub||r.jour)),cw)[0],x,cy);cy+=9;
-   d.text(clean(nf(r.jaime)+" j'aime · "+nf(r.com)+' comm. · '+nf(r.part)+' partages'),x,cy);cy+=10;
-   if(r.lien){d.setTextColor(31,111,178);d.textWithLink('Voir la publication',x,cy,{url:r.lien})}});
-  y+=rh+18}}
 async function pdfPubs(){if(!libs())return;const L=pubSel();if(!L.length)return toast('Aucune publication dans la sélection.');toast('Génération du PDF…');
  const{jsPDF}=window.jspdf;const d=new jsPDF({unit:'pt',format:'a4'});const BR=M==='CIE'?[232,116,0]:[0,160,74];
  await couverture(d,'Rapport publications',M,T==='c'?trTxt():['dernières 24 h','de 24 à 48 h','de 48 à 72 h'][T]);
