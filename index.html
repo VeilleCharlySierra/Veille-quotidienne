@@ -205,7 +205,7 @@ td .del{background:none;border:0;color:var(--bad);cursor:pointer;font-weight:700
 <section class="tab on" id="bord">
   <div class="bar">
     <div class="seg" id="per"><button data-p="1" class="on">Aujourd'hui</button><button data-p="7">7 jours</button><button data-p="30">30 jours</button><button data-p="90">3 mois</button><button data-p="365">1 an</button><button data-p="c">Personnalisée</button></div>
-    <span id="perc" hidden><input type="date" id="d1"> → <input type="date" id="d2"> <details id="thd" class="thd"><summary id="ths">Tous les thèmes</summary><div id="thl"></div></details></span>
+    <span id="perc" hidden><input type="date" id="d1"> → <input type="date" id="d2"> <details id="thd" class="thd"><summary id="ths">Tous les thèmes</summary><div id="thl"></div></details> <input type="search" id="kw" placeholder="Mot-clé (ex. : délestage, facture)" style="min-width:220px"></span>
   </div>
   <div id="bordc" class="grid">
     <div class="small" id="pertxt"></div>
@@ -295,6 +295,7 @@ td .del{background:none;border:0;color:var(--bad);cursor:pointer;font-weight:700
       <div class="row"><input type="date" id="rj"><select id="fmtj" title="Format"><option value="pdf">PDF</option><option value="pptx">PowerPoint</option></select><button class="primary" onclick="FMT=$('#fmtj').value;pdfJour()">Télécharger</button></div></div>
     <div class="panel rep"><h3>Rapport personnalisé</h3><p class="small" style="margin:0">Copie du tableau de bord pour la période et la marque choisies.</p>
       <div class="row"><input type="date" id="rp1"> → <input type="date" id="rp2"></div>
+      <div class="row"><input type="search" id="rkw" placeholder="Mot-clé (facultatif)" style="flex:1"></div>
       <div class="row"><details id="rthd" class="thd" ontoggle="if(this.open)listeThemesRap()"><summary id="rths">Tous les thèmes</summary><div id="rthl"></div></details></div>
       <div class="row"><select id="rpm" onchange="RTHS.clear();listeThemesRap()"><option>CIE</option><option>SODECI</option></select><select id="fmtp" title="Format"><option value="pdf">PDF</option><option value="pptx">PowerPoint</option></select><button class="primary" onclick="FMT=$('#fmtp').value;if(FMT==='pdf')preOuvrir();pdfPerso()">Générer</button></div></div>
     <div class="panel rep"><h3>Rapport points d'attention</h3><p class="small" style="margin:0">Choisissez les thématiques et publications ; le rapport reprend leurs fiches telles qu'affichées.</p>
@@ -404,14 +405,14 @@ async function charger(){
  try{const {data:ex}=await SB.rpc('pannes_cie_externe');EXT=ex||null}catch(e){EXT=null}EXTS=null;
  D.pubs=P.filter(x=>x.type==='remontee').map(row);
  // 29/11 (décision de l'utilisateur) : sens des commentaires (publications remontées ET officielles), affiché à part sur le tableau de bord (notre plateforme seulement)
- { const PM=new Map(P.map(x=>[x.id,x.marque]));const PT=new Map(P.map(x=>[x.id,x.type]));const PH=new Map(P.map(x=>[x.id,x.theme]));D.coms=(cm.data||[]).map(c=>({marque:PM.get(c.publication_id),off:PT.get(c.publication_id)==='officiel',th:PH.get(c.publication_id),jour:isoD(new Date(c.publie_le||c.cree_le)),sentiment:c.sentiment})).filter(c=>c.marque); }
+ { const PM=new Map(P.map(x=>[x.id,x.marque]));const PT=new Map(P.map(x=>[x.id,x.type]));const PH=new Map(P.map(x=>[x.id,x.theme]));const PX=new Map(P.map(x=>[x.id,(x.auteur||'')+' '+(x.texte||'')]));D.coms=(cm.data||[]).map(c=>({tx:PX.get(c.publication_id)||'',marque:PM.get(c.publication_id),off:PT.get(c.publication_id)==='officiel',th:PH.get(c.publication_id),jour:isoD(new Date(c.publie_le||c.cree_le)),sentiment:c.sentiment})).filter(c=>c.marque); }
  D.suivies=P.filter(x=>x.suivi_stats).map(x=>Object.assign(row(x),{officiel:x.type==='officiel'}));
  const maxT=D.pubs.reduce((m,r)=>r.t>m?r.t:m,new Date(0));REF=(Date.now()-maxT>72*3600000&&D.pubs.length)?new Date(maxT.getTime()+60000):new Date();
  D.sj=st.data||[];const ser={};(st.data||[]).forEach(s=>{ser[s.jour]=ser[s.jour]||{jour:s.jour,CIE:null,SODECI:null};ser[s.jour][s.marque]={n:s.publications,neg:s.publications?Math.round(100*s.negatives/s.publications):0,inter:s.interactions}});D.serie=Object.values(ser).sort((a,b)=>a.jour.localeCompare(b.jour));
  const R={};(rl.data||[]).forEach(r=>{(R[r.publication_id]=R[r.publication_id]||[]).push({h:fh(r.releve_le),jaime:r.jaime,com:r.com,part:r.part})});D.R=R;
  const sem=Date.now()-7*86400000;
  const j24=Date.now()-86400000;
- D.att=P.filter(x=>x.point_attention&&(x.statut_alerte!=='Alerte close'||!x.surveillance_finie_le)).map(x=>({id:x.id,type:'pub',marque:x.marque,th:x.theme,pf:x.plateforme,auteur:x.auteur||'',titre:m20(x.texte)||x.lien||'',lien:x.lien,img:urls[x.capture]||'',raisons:x.motifs&&x.motifs.length?x.motifs:['Point d’attention'],depuis:fh(x.attention_depuis||x.remontee_le),pub:x.publiee_le?fh(x.publiee_le):'',statut:({'Suivi toutes les heures':'Suivi renforcé','Suivi toutes les 2 heures':'Suivi régulier'})[x.statut_alerte||'Suivi toutes les heures']||x.statut_alerte,actif:x.statut_alerte!=='Alerte close',officiel:x.type==='officiel',clos:x.alerte_close_le?fh(x.alerte_close_le):'',retrait:x.alerte_close_le?fh(new Date(new Date(x.alerte_close_le).getTime()+12*3600e3).toISOString()):'',epingle:!!x.epingle,sens:x.sens,mots:x.mots,releves:(R[x.id]&&R[x.id].length)?R[x.id]:[{h:fh(x.remontee_le),jaime:x.jaime,com:x.com,part:x.part}]}));
+ D.att=P.filter(x=>x.point_attention&&(x.statut_alerte!=='Alerte close'||!x.surveillance_finie_le)).map(x=>({tx:(x.auteur||'')+' '+(x.texte||''),id:x.id,type:'pub',marque:x.marque,th:x.theme,pf:x.plateforme,auteur:x.auteur||'',titre:m20(x.texte)||x.lien||'',lien:x.lien,img:urls[x.capture]||'',raisons:x.motifs&&x.motifs.length?x.motifs:['Point d’attention'],depuis:fh(x.attention_depuis||x.remontee_le),pub:x.publiee_le?fh(x.publiee_le):'',statut:({'Suivi toutes les heures':'Suivi renforcé','Suivi toutes les 2 heures':'Suivi régulier'})[x.statut_alerte||'Suivi toutes les heures']||x.statut_alerte,actif:x.statut_alerte!=='Alerte close',officiel:x.type==='officiel',clos:x.alerte_close_le?fh(x.alerte_close_le):'',retrait:x.alerte_close_le?fh(new Date(new Date(x.alerte_close_le).getTime()+12*3600e3).toISOString()):'',epingle:!!x.epingle,sens:x.sens,mots:x.mots,releves:(R[x.id]&&R[x.id].length)?R[x.id]:[{h:fh(x.remontee_le),jaime:x.jaime,com:x.com,part:x.part}]}));
  D.att.forEach(a=>{a.urg=urgence(a.releves)});D.att.sort((u,v)=>(v.epingle-u.epingle)||(v.actif-u.actif)||((v.statut==='Suivi renforcé')-(u.statut==='Suivi renforcé'))||(v.urg-u.urg));
  D.themes_att=(th.data||[]).filter(t=>t.actif).map(t=>{const xs=P.filter(x=>x.type==='remontee'&&x.marque===t.marque&&x.theme===t.theme&&new Date(x.remontee_le)>=new Date(t.depuis));const rel=t.releves||[];const n=rel.length;
   return{marque:t.marque,theme:t.theme,raison:t.raison||'Thématique en alerte',depuis:fh(t.depuis),n:xs.length,inter:xs.reduce((s,x)=>s+(x.jaime||0)+(x.com||0)+(x.part||0),0),neg:xs.length?Math.round(100*xs.filter(x=>x.sentiment==='Négatif').length/xs.length):0,evol:n>1&&rel[n-2].n?Math.round(100*(rel[n-1].n-rel[n-2].n)/rel[n-2].n):null,releves:rel.slice(-6)}});
@@ -469,6 +470,8 @@ let P='1';let today=new Date();const iso=d=>d.toISOString().slice(0,10);
 function rangeDays(){if(P==='c')return[$('#d1').value||D.jour,$('#d2').value||D.jour];const a=new Date(today);a.setUTCDate(a.getUTCDate()-(+P-1));return[iso(a),D.jour]}
 // 30/11/2026 : onglet « Par thème » du tableau de bord (statistiques de chaque thème, et tout le tableau de bord pour un thème choisi)
 let THS=new Set(),RTHS=new Set();
+const nrm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+function kwTest(k){const L=nrm(k).split(',').map(x=>x.trim()).filter(Boolean);return L.length?(t=>{const n=nrm(t);return L.some(w=>n.includes(w))}):null}
 function listeThemesRap(){const m=$('#rpm').value;const opts=[...new Set(allRows().filter(r=>r.marque===m).map(r=>r.theme).filter(Boolean))].sort();
  $('#rthl').innerHTML='<label><input type="checkbox" data-tous'+(RTHS.size?'':' checked')+'> <b>Tous les thèmes</b></label>'+opts.map(o=>`<label><input type="checkbox" data-th="${esc(o)}"${RTHS.has(o)?' checked':''}> ${esc(o)}</label>`).join('');
  $('#rths').textContent=!RTHS.size?'Tous les thèmes':RTHS.size===1?[...RTHS][0]:RTHS.size+' thèmes';
@@ -479,22 +482,22 @@ function listeThemes(){const opts=[...new Set(allRows().filter(r=>r.marque===M).
  $('#ths').textContent=!THS.size?'Tous les thèmes':THS.size===1?[...THS][0]:THS.size+' thèmes';
  $$('#thl input').forEach(c=>c.onchange=()=>{if(c.hasAttribute('data-tous'))THS.clear();else c.checked?THS.add(c.dataset.th):THS.delete(c.dataset.th);bord()})}
 function bord(){
- const[a,b]=rangeDays();const tous=allRows().filter(r=>r.jour>=a&&r.jour<=b&&r.marque===M);const thSel=P==='c'&&THS.size?THS:null;const rows=thSel?tous.filter(r=>thSel.has(r.theme)):tous;const ser=D.serie.filter(s=>s.jour>=a&&s.jour<=b);
+ const[a,b]=rangeDays();const tous=allRows().filter(r=>r.jour>=a&&r.jour<=b&&r.marque===M);const thSel=P==='c'&&THS.size?THS:null;const kwv=P==='c'?$('#kw').value.trim():'';const kwF=kwTest(kwv);const fil=!!(thSel||kwF);const rows=fil?tous.filter(r=>(!thSel||thSel.has(r.theme))&&(!kwF||kwF(r.auteur+' '+(r.plein||r.texte)))):tous;const ser=D.serie.filter(s=>s.jour>=a&&s.jour<=b);
  if(P==='c')listeThemes();
- $('#pertxt').textContent=M+(thSel?' · '+(thSel.size===1?'thème « '+[...thSel][0]+' »':'thèmes : '+[...thSel].join(', ')):'')+' · '+(a===b?'statistiques du '+frd(a)+(a===D.jour?' (aujourd’hui)':''):'du '+frd(a)+' au '+frd(b))+'.';
+ $('#pertxt').textContent=M+(kwv?' · mot-clé « '+kwv+' »':'')+(thSel?' · '+(thSel.size===1?'thème « '+[...thSel][0]+' »':'thèmes : '+[...thSel].join(', ')):'')+' · '+(a===b?'statistiques du '+frd(a)+(a===D.jour?' (aujourd’hui)':''):'du '+frd(a)+' au '+frd(b))+'.';
  const n=rows.length;/* même base que les autres indicateurs */const neg=rows.length?Math.round(100*rows.filter(r=>r.sentiment==='Négatif').length/rows.length):null;
  const th={};rows.forEach(r=>th[r.theme]=(th[r.theme]||0)+1);const ths=Object.entries(th).sort((x,y)=>y[1]-x[1]);
- const A=D.att.filter(t=>t.marque===M&&(!thSel||thSel.has(t.th)));
+ const A=D.att.filter(t=>t.marque===M&&(!thSel||thSel.has(t.th))&&(!kwF||kwF(t.tx)));
  $('#kpis').innerHTML=`<div class="panel kpi"><span class="l">Publications</span><span class="v">${nf(n)}</span><span class="s">${M}</span></div>
  <div class="panel kpi"><span class="l">Publications négatives</span><span class="v">${neg==null?'–':neg+' %'}</span><span class="s">${rows.filter(r=>r.sentiment==='Négatif').length} sur ${rows.length}</span></div>
  <div class="panel kpi"><span class="l">Interactions</span><span class="v">${nf(rows.reduce((t,r)=>t+inter(r),0))}</span><span class="s">j'aime, commentaires, partages</span></div>
  <div class="panel kpi"><span class="l">Points d'attention</span><span style="display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px;justify-self:stretch"><span style="display:grid;justify-items:center"><span class="v">${A.filter(t=>t.actif).length}</span><span class="s">publications</span></span><span style="width:1px;align-self:stretch;background:var(--line)"></span><span style="display:grid;justify-items:center"><span class="v">${D.themes_att.filter(t=>t.marque===M).length}</span><span class="s">thématiques</span></span></span></div>
  <div class="panel kpi"><span class="l">Thème dominant</span><span class="v" style="font-size:1.15rem;padding-block:6px">${ths[0]?esc(ths[0][0]):'–'}</span><span class="s">${ths[0]?Math.round(100*ths[0][1]/rows.length)+' % des publications':''}</span></div>`;
  sensInter(rows);
- { const cs=(D.coms||[]).filter(c=>c.jour>=a&&c.jour<=b&&c.marque===M&&(!thSel||thSel.has(c.th)));$('#sensint').firstElementChild.insertAdjacentHTML('afterend',sensComm(cs)); }
+ { const cs=(D.coms||[]).filter(c=>c.jour>=a&&c.jour<=b&&c.marque===M&&(!thSel||thSel.has(c.th))&&(!kwF||kwF(c.tx)));$('#sensint').firstElementChild.insertAdjacentHTML('afterend',sensComm(cs)); }
  $('#evo').hidden=a===b;
  if(a!==b){const days=[];for(let d=new Date(a+'T12:00:00Z');iso(d)<=b;d.setUTCDate(d.getUTCDate()+1))days.push(iso(d));
-  const W=900,H=220,pl=34,pb=26,pt=24;const parJ={};if(thSel)rows.forEach(r=>parJ[r.jour]=(parJ[r.jour]||0)+1);const val=dd=>{if(thSel){const s=D.serie.find(x=>x.jour===dd);return s&&s[M]?(parJ[dd]||0):(parJ[dd]||null)}const s=D.serie.find(x=>x.jour===dd);return s&&s[M]?s[M].n:null};
+  const W=900,H=220,pl=34,pb=26,pt=24;const parJ={};if(fil)rows.forEach(r=>parJ[r.jour]=(parJ[r.jour]||0)+1);const val=dd=>{if(fil){const s=D.serie.find(x=>x.jour===dd);return s&&s[M]?(parJ[dd]||0):(parJ[dd]||null)}const s=D.serie.find(x=>x.jour===dd);return s&&s[M]?s[M].n:null};
   const mx=Math.ceil(Math.max(10,...days.map(dd=>val(dd)||0))*1.1);const sx=i=>pl+12+(days.length===1?0:i*(W-pl-40)/(days.length-1)),sy=v=>pt+(H-pt-pb)*(1-v/mx);
   let g=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Publications par jour">`;
   [0,.5,1].forEach(f=>{const v=Math.round(mx*f);g+=`<line x1="${pl}" x2="${W-10}" y1="${sy(v)}" y2="${sy(v)}" stroke="var(--line)"/><text x="${pl-6}" y="${sy(v)+4}" text-anchor="end" font-size="11">${v}</text>`});
@@ -526,7 +529,7 @@ function carte(ls,el){el=el||'#carte';const G=D.geo;let abj=0,pts=[];ls.forEach(
    boites.push(b);n++;s+=`<text x="${p.x+dx}" y="${p.y+8}" text-anchor="${anc}" font-size="24" font-weight="700" fill="var(--fg)" ${halo}>${esc(lb)}</text>`;break}});
  $(el).innerHTML=s+'</svg>'+(tous.length>n?`<div class="small" style="text-align:center">Survoler un point pour voir sa localité (${tous.length-n} sans étiquette).</div>`:'')}
 $$('#per button').forEach(b=>b.onclick=()=>{P=b.dataset.p;$$('#per button').forEach(x=>x.classList.toggle('on',x===b));$('#perc').hidden=P!=='c';bord()});
-$('#d1').onchange=$('#d2').onchange=bord;
+$('#d1').onchange=$('#d2').onchange=bord;{let tk;$('#kw').oninput=()=>{clearTimeout(tk);tk=setTimeout(bord,350)}}
 document.addEventListener('click',e=>{['#thd','#rthd'].forEach(k=>{const d=$(k);if(d&&d.open&&!d.contains(e.target))d.open=false})});
 
 // ---------- Publications (tranches 0-24 h, 24-48 h, 48-72 h) ----------
@@ -737,11 +740,11 @@ async function captureToPdf(nodes,titre,sous,nom,marque,periode,_x,entiers){if(!
 async function pdfJour(){const f=D.rapports[$('#rj').value];if(!f)return toast('Pas de rapport journalier pour ce jour.');
  if(FMT==='pptx'){FMT='pdf';const {data,error}=await SB.storage.from('rapports').createSignedUrl(f,600);if(error)return toast('Rapport indisponible : '+error.message);
   try{const buf=await (await fetch(data.signedUrl)).arrayBuffer();await pdfVersPptx(buf,f.split('/').pop().replace(/\.pdf$/i,'')+'.pptx');log('Rapport','Rapport journalier du '+frd($('#rj').value)+' (PowerPoint)')}catch(e){toast('PowerPoint impossible : '+(e.message||e))}return}const w=window.open('','_blank');const {data,error}=await SB.storage.from('rapports').createSignedUrl(f,600);if(error){if(w)w.close();return toast('Rapport indisponible : '+error.message)}if(w)w.location.href=data.signedUrl;else location.href=data.signedUrl;log('Rapport','Rapport journalier du '+frd($('#rj').value))}
-async function pdfPerso(){const a=$('#rp1').value,b=$('#rp2').value,m=$('#rpm').value;const keep=[P,M,$('#d1').value,$('#d2').value,new Set(THS)];
- THS=new Set(RTHS);P='c';M=m;document.body.className=m;$('#d1').value=a;$('#d2').value=b;bord();const sec=$('#bord');const was=sec.classList.contains('on');sec.classList.add('on');
- const tl=RTHS.size?' · '+(RTHS.size===1?'thème « '+[...RTHS][0]+' »':'thèmes : '+[...RTHS].join(', ')):'';
+async function pdfPerso(){const a=$('#rp1').value,b=$('#rp2').value,m=$('#rpm').value;const keep=[P,M,$('#d1').value,$('#d2').value,new Set(THS),$('#kw').value];const rk=$('#rkw').value.trim();
+ THS=new Set(RTHS);$('#kw').value=rk;P='c';M=m;document.body.className=m;$('#d1').value=a;$('#d2').value=b;bord();const sec=$('#bord');const was=sec.classList.contains('on');sec.classList.add('on');
+ const tl=(rk?' · mot-clé « '+rk+' »':'')+(RTHS.size?' · '+(RTHS.size===1?'thème « '+[...RTHS][0]+' »':'thèmes : '+[...RTHS].join(', ')):'');
  await captureToPdf([...$('#bordc').children].filter(n=>n.offsetHeight>0),'Rapport personnalisé',m+' - du '+frd(a)+' au '+frd(b)+tl,'Rapport_personnalise_'+m+'_'+a+'_'+b+'.pdf',m,'du '+frd(a)+' au '+frd(b)+tl,null,true);
- if(!was)sec.classList.remove('on');[P,M]=keep;$('#d1').value=keep[2];$('#d2').value=keep[3];THS=keep[4];document.body.className=M;bord();log('Rapport','Rapport personnalisé '+m+tl)}
+ if(!was)sec.classList.remove('on');[P,M]=keep;$('#d1').value=keep[2];$('#d2').value=keep[3];THS=keep[4];$('#kw').value=keep[5];document.body.className=M;bord();log('Rapport','Rapport personnalisé '+m+tl)}
 function chkR(){const m=$('#ram').value;$('#rachk').innerHTML='<b class="small">Thématiques</b>'+(D.themes_att.filter(t=>t.marque===m).map(t=>`<label><input type="checkbox" data-th="${esc(t.theme)}" checked> ${esc(t.theme)}</label>`).join('')||'<span class="small">Aucune</span>')+
  '<b class="small" style="margin-top:6px">Publications</b>'+(D.att.filter(a=>a.marque===m).map((a,i)=>`<label><input type="checkbox" data-pu="${esc(a.lien)}" checked> ${esc(a.auteur)} – ${esc(a.titre.slice(0,60))}</label>`).join('')||'<span class="small">Aucune</span>')}
 async function pdfAtt(){const m=$('#ram').value;const ths=$$('#rachk [data-th]:checked').map(x=>x.dataset.th),pus=$$('#rachk [data-pu]:checked').map(x=>x.dataset.pu);if(!ths.length&&!pus.length)return toast('Cochez au moins un élément.');
