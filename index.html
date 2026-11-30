@@ -206,8 +206,13 @@ td .del{background:none;border:0;color:var(--bad);cursor:pointer;font-weight:700
     <div class="seg" id="per"><button data-p="1" class="on">Aujourd'hui</button><button data-p="7">7 jours</button><button data-p="30">30 jours</button><button data-p="90">3 mois</button><button data-p="365">1 an</button><button data-p="c">Personnalisée</button></div>
     <span id="perc" hidden><input type="date" id="d1"> → <input type="date" id="d2"></span>
   </div>
+  <div class="bar" style="margin-top:-4px">
+    <div class="seg" id="bvue"><button data-v="g" class="on">Vue d’ensemble</button><button data-v="t">Par thème</button></div>
+    <select id="bth" hidden><option value="">Tous les thèmes</option></select>
+  </div>
   <div id="bordc" class="grid">
     <div class="small" id="pertxt"></div>
+    <div class="panel" id="parth" hidden><h3>Statistiques par thème</h3><div style="overflow-x:auto"><table class="tbl" id="parthT"></table></div><p class="note">Cliquer sur un thème pour afficher tout le tableau de bord de ce thème. Évolution : comparaison avec la période précédente de même durée.</p></div>
     <div class="grid g4" id="kpis"></div>
     <div class="grid g2" id="sensint"></div>
     <div class="panel" id="evo"><h3>Évolution sur la période</h3><div id="evosvg"></div><p class="note">Publications par jour. Les jours sans veille apparaissent vides.</p></div>
@@ -401,7 +406,7 @@ async function charger(){
  try{const {data:ex}=await SB.rpc('pannes_cie_externe');EXT=ex||null}catch(e){EXT=null}EXTS=null;
  D.pubs=P.filter(x=>x.type==='remontee').map(row);
  // 29/11 (décision de l'utilisateur) : sens des commentaires (publications remontées ET officielles), affiché à part sur le tableau de bord (notre plateforme seulement)
- { const PM=new Map(P.map(x=>[x.id,x.marque]));const PT=new Map(P.map(x=>[x.id,x.type]));D.coms=(cm.data||[]).map(c=>({marque:PM.get(c.publication_id),off:PT.get(c.publication_id)==='officiel',jour:isoD(new Date(c.publie_le||c.cree_le)),sentiment:c.sentiment})).filter(c=>c.marque); }
+ { const PM=new Map(P.map(x=>[x.id,x.marque]));const PT=new Map(P.map(x=>[x.id,x.type]));const PH=new Map(P.map(x=>[x.id,x.theme]));D.coms=(cm.data||[]).map(c=>({marque:PM.get(c.publication_id),off:PT.get(c.publication_id)==='officiel',th:PH.get(c.publication_id),jour:isoD(new Date(c.publie_le||c.cree_le)),sentiment:c.sentiment})).filter(c=>c.marque); }
  D.suivies=P.filter(x=>x.suivi_stats).map(x=>Object.assign(row(x),{officiel:x.type==='officiel'}));
  const maxT=D.pubs.reduce((m,r)=>r.t>m?r.t:m,new Date(0));REF=(Date.now()-maxT>72*3600000&&D.pubs.length)?new Date(maxT.getTime()+60000):new Date();
  D.sj=st.data||[];const ser={};(st.data||[]).forEach(s=>{ser[s.jour]=ser[s.jour]||{jour:s.jour,CIE:null,SODECI:null};ser[s.jour][s.marque]={n:s.publications,neg:s.publications?Math.round(100*s.negatives/s.publications):0,inter:s.interactions}});D.serie=Object.values(ser).sort((a,b)=>a.jour.localeCompare(b.jour));
@@ -464,9 +469,22 @@ function frd(s){const[y,m,d]=s.split('-');return d+'/'+m+'/'+y}
 // ---------- Tableau de bord ----------
 let P='1';let today=new Date();const iso=d=>d.toISOString().slice(0,10);
 function rangeDays(){if(P==='c')return[$('#d1').value||D.jour,$('#d2').value||D.jour];const a=new Date(today);a.setUTCDate(a.getUTCDate()-(+P-1));return[iso(a),D.jour]}
+// 30/11/2026 : onglet « Par thème » du tableau de bord (statistiques de chaque thème, et tout le tableau de bord pour un thème choisi)
+let BV='g';
+function parTheme(a,b,tous){const L=Math.round((new Date(b)-new Date(a))/864e5)+1,pb=new Date(new Date(a+'T12:00:00Z').getTime()-L*864e5),pa=new Date(pb.getTime()-(L-1)*864e5);
+ const prev=allRows().filter(r=>r.marque===M&&r.jour>=iso(pa)&&r.jour<=iso(pb));const G={};
+ tous.forEach(r=>{const g=G[r.theme]=G[r.theme]||{n:0,neg:0,i:0,li:{},p:0};g.n++;if(r.sentiment==='Négatif')g.neg++;g.i+=inter(r);if(r.lieu&&r.lieu!=='Non localisé')g.li[r.lieu]=(g.li[r.lieu]||0)+1});
+ prev.forEach(r=>{if(G[r.theme])G[r.theme].p++});const T=tous.length||1,sel=$('#bth').value;
+ const lignes=Object.entries(G).sort((x,y)=>y[1].n-x[1].n).map(([t,g])=>{const ev=g.p?Math.round(100*(g.n-g.p)/g.p):null,li=Object.entries(g.li).sort((x,y)=>y[1]-x[1]).slice(0,3).map(([l,k])=>esc(l)+' ('+k+')').join(', ');
+  return `<tr class="cl${t===sel?' on':''}" data-th="${esc(t)}" style="cursor:pointer${t===sel?';background:var(--soft)':''}"><td><b>${esc(t)}</b></td><td style="text-align:right">${nf(g.n)}</td><td style="text-align:right">${Math.round(100*g.n/T)} %</td><td style="text-align:right">${Math.round(100*g.neg/g.n)} %</td><td style="text-align:right">${nf(g.i)}</td><td style="text-align:right">${ev===null?(g.p===0&&g.n?'nouveau':'–'):(ev>0?'+':'')+ev+' %'}</td><td>${li||'<span class="small">–</span>'}</td></tr>`}).join('');
+ $('#parthT').innerHTML='<tr><th>Thème</th><th>Publications</th><th>Part</th><th>Négatives</th><th>Interactions</th><th>Évolution</th><th>Localités principales</th></tr>'+(lignes||'<tr><td colspan="7" class="small">Aucune publication sur la période.</td></tr>');
+ $$('#parthT tr[data-th]').forEach(tr=>tr.onclick=()=>{$('#bth').value=$('#bth').value===tr.dataset.th?'':tr.dataset.th;bord()});
+ const opts=[...new Set(allRows().filter(r=>r.marque===M).map(r=>r.theme).filter(Boolean))].sort();const v=$('#bth').value;
+ $('#bth').innerHTML='<option value="">Tous les thèmes</option>'+opts.map(o=>`<option${o===v?' selected':''}>${esc(o)}</option>`).join('')}
 function bord(){
- const[a,b]=rangeDays();const rows=allRows().filter(r=>r.jour>=a&&r.jour<=b&&r.marque===M);const ser=D.serie.filter(s=>s.jour>=a&&s.jour<=b);
- $('#pertxt').textContent=M+' · '+(a===b?'statistiques du '+frd(a)+(a===D.jour?' (aujourd’hui)':''):'du '+frd(a)+' au '+frd(b))+'.';
+ const[a,b]=rangeDays();const tous=allRows().filter(r=>r.jour>=a&&r.jour<=b&&r.marque===M);const thSel=BV==='t'?$('#bth').value:'';const rows=thSel?tous.filter(r=>r.theme===thSel):tous;const ser=D.serie.filter(s=>s.jour>=a&&s.jour<=b);
+ $('#bth').hidden=BV!=='t';$('#parth').hidden=BV!=='t';if(BV==='t')parTheme(a,b,tous);
+ $('#pertxt').textContent=M+(thSel?' · thème « '+thSel+' »':'')+' · '+(a===b?'statistiques du '+frd(a)+(a===D.jour?' (aujourd’hui)':''):'du '+frd(a)+' au '+frd(b))+'.';
  const n=rows.length;/* même base que les autres indicateurs */const neg=rows.length?Math.round(100*rows.filter(r=>r.sentiment==='Négatif').length/rows.length):null;
  const th={};rows.forEach(r=>th[r.theme]=(th[r.theme]||0)+1);const ths=Object.entries(th).sort((x,y)=>y[1]-x[1]);
  const A=D.att.filter(t=>t.marque===M);
@@ -474,12 +492,12 @@ function bord(){
  <div class="panel kpi"><span class="l">Publications négatives</span><span class="v">${neg==null?'–':neg+' %'}</span><span class="s">${rows.filter(r=>r.sentiment==='Négatif').length} sur ${rows.length}</span></div>
  <div class="panel kpi"><span class="l">Interactions</span><span class="v">${nf(rows.reduce((t,r)=>t+inter(r),0))}</span><span class="s">j'aime, commentaires, partages</span></div>
  <div class="panel kpi"><span class="l">Points d'attention</span><span style="display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px;justify-self:stretch"><span style="display:grid;justify-items:center"><span class="v">${A.filter(t=>t.actif).length}</span><span class="s">publications</span></span><span style="width:1px;align-self:stretch;background:var(--line)"></span><span style="display:grid;justify-items:center"><span class="v">${D.themes_att.filter(t=>t.marque===M).length}</span><span class="s">thématiques</span></span></span></div>
- <div class="panel kpi"><span class="l">Thème dominant</span><span class="v" style="font-size:1.15rem;padding-block:6px">${ths[0]?esc(ths[0][0]):'–'}</span><span class="s">${ths[0]?Math.round(100*ths[0][1]/rows.length)+' % des publications':''}</span></div>`;
+ ${thSel?`<div class="panel kpi"><span class="l">Part du thème</span><span class="v">${tous.length?Math.round(100*rows.length/tous.length)+' %':'–'}</span><span class="s">${rows.length} sur ${tous.length} publications</span></div>`:`<div class="panel kpi"><span class="l">Thème dominant</span><span class="v" style="font-size:1.15rem;padding-block:6px">${ths[0]?esc(ths[0][0]):'–'}</span><span class="s">${ths[0]?Math.round(100*ths[0][1]/rows.length)+' % des publications':''}</span></div>`}`;
  sensInter(rows);
- { const cs=(D.coms||[]).filter(c=>c.jour>=a&&c.jour<=b&&c.marque===M);$('#sensint').firstElementChild.insertAdjacentHTML('afterend',sensComm(cs)); }
+ { const cs=(D.coms||[]).filter(c=>c.jour>=a&&c.jour<=b&&c.marque===M&&(!thSel||c.th===thSel));$('#sensint').firstElementChild.insertAdjacentHTML('afterend',sensComm(cs)); }
  $('#evo').hidden=a===b;
  if(a!==b){const days=[];for(let d=new Date(a+'T12:00:00Z');iso(d)<=b;d.setUTCDate(d.getUTCDate()+1))days.push(iso(d));
-  const W=900,H=220,pl=34,pb=26,pt=24;const val=dd=>{const s=D.serie.find(x=>x.jour===dd);return s&&s[M]?s[M].n:null};
+  const W=900,H=220,pl=34,pb=26,pt=24;const parJ={};if(thSel)rows.forEach(r=>parJ[r.jour]=(parJ[r.jour]||0)+1);const val=dd=>{if(thSel){const s=D.serie.find(x=>x.jour===dd);return s&&s[M]?(parJ[dd]||0):(parJ[dd]||null)}const s=D.serie.find(x=>x.jour===dd);return s&&s[M]?s[M].n:null};
   const mx=Math.ceil(Math.max(10,...days.map(dd=>val(dd)||0))*1.1);const sx=i=>pl+12+(days.length===1?0:i*(W-pl-40)/(days.length-1)),sy=v=>pt+(H-pt-pb)*(1-v/mx);
   let g=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Publications par jour">`;
   [0,.5,1].forEach(f=>{const v=Math.round(mx*f);g+=`<line x1="${pl}" x2="${W-10}" y1="${sy(v)}" y2="${sy(v)}" stroke="var(--line)"/><text x="${pl-6}" y="${sy(v)+4}" text-anchor="end" font-size="11">${v}</text>`});
@@ -512,6 +530,8 @@ function carte(ls,el){el=el||'#carte';const G=D.geo;let abj=0,pts=[];ls.forEach(
  $(el).innerHTML=s+'</svg>'+(tous.length>n?`<div class="small" style="text-align:center">Survoler un point pour voir sa localité (${tous.length-n} sans étiquette).</div>`:'')}
 $$('#per button').forEach(b=>b.onclick=()=>{P=b.dataset.p;$$('#per button').forEach(x=>x.classList.toggle('on',x===b));$('#perc').hidden=P!=='c';bord()});
 $('#d1').onchange=$('#d2').onchange=bord;
+$$('#bvue button').forEach(x=>x.onclick=()=>{BV=x.dataset.v;$$('#bvue button').forEach(y=>y.classList.toggle('on',y===x));if(BV==='g')$('#bth').value='';bord()});
+$('#bth').onchange=bord;
 
 // ---------- Publications (tranches 0-24 h, 24-48 h, 48-72 h) ----------
 const TRL=['dernières 24 heures','de 24 à 48 heures avant','de 48 à 72 heures avant'];
