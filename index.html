@@ -229,7 +229,7 @@ td .del{background:none;border:0;color:var(--bad);cursor:pointer;font-weight:700
     <span id="trc" hidden><input type="date" id="pd1"> → <input type="date" id="pd2"></span>
     <select id="ft"><option value="">Toutes thématiques</option></select>
     <select id="fl"><option value="">Toutes localités</option></select>
-    <select id="fp"><option value="">Toutes plateformes</option><option>Facebook</option><option>TikTok</option><option>X</option></select>
+    <select id="fp"><option value="">Toutes plateformes</option><option>Facebook</option><option>TikTok</option><option>X</option><option>YouTube</option><option>Instagram</option><option>Média en ligne</option></select>
     <select id="fi"><option value="0">Toutes interactions</option><option value="100">Plus de 100 interactions</option><option value="500">Plus de 500 interactions</option><option value="1000">Plus de 1 000 interactions</option><option value="5000">Plus de 5 000 interactions</option></select>
     <select id="fs"><option value="d" selected>Tri : plus récentes</option><option value="i">Tri : interactions</option></select>
     <input type="search" id="q" placeholder="Rechercher un mot, un auteur">
@@ -345,7 +345,7 @@ Réponse : { periode, signalements, localites, periode_precedente, evolution_pct
   par_plateforme, par_sentiment, par_heure_utc }</pre></details></div>
   <div class="panel"><h3>Destinataires des envois automatiques</h3><p class="small" style="margin:0 0 8px">Liste lue dans la base : c'est exactement ce qui est envoyé aujourd'hui.</p><div class="tw"><table id="dest"></table></div></div>
   <div class="panel"><h3>Sources suivies (collecte automatisée)</h3><div class="tw"><table id="sources"></table></div>
-    <form class="inl" onsubmit="event.preventDefault();addSource()"><select id="sp"><option>Facebook</option><option>TikTok</option><option>X</option><option>Média en ligne</option></select><input id="sn" placeholder="Nom de la page, du groupe ou du compte" required style="flex:1"><input id="su" placeholder="Lien" style="flex:1"><select id="sc"><option>Média</option><option>Page locale</option><option>Groupe public</option><option>Activiste</option><option>Hater</option><option>Personnalité</option></select><button class="primary">Ajouter</button></form></div>
+    <form class="inl" onsubmit="event.preventDefault();addSource()"><select id="sp"><option>Facebook</option><option>TikTok</option><option>X</option><option>YouTube</option><option>Instagram</option><option>Média en ligne</option></select><input id="sn" placeholder="Nom de la page, du groupe ou du compte" required style="flex:1"><input id="su" placeholder="Lien" style="flex:1"><select id="sc"><option>Média</option><option>Page locale</option><option>Groupe public</option><option>Activiste</option><option>Hater</option><option>Personnalité</option></select><button class="primary">Ajouter</button></form></div>
   <div class="panel so"><h3>Origine des données de localisation</h3><p class="small" style="margin:0">Communes, sous-préfectures et villages : Répertoire des lieux et bureaux de vote 2023, Commission Électorale Indépendante. Quartiers et coordonnées : OpenStreetMap, licence ODbL (openstreetmap.org/copyright). Toute diffusion de ces localités hors de cette plateforme doit citer ces deux sources. Visible du super administrateur uniquement.</p></div>
 </section>
 
@@ -627,7 +627,7 @@ function attR(){const A=D.att.filter(a=>a.marque===M),TH=D.themes_att.filter(t=>
  $$('#attl .adm-only').forEach(e=>e.hidden=ROLE==='user');
  $('#thl').innerHTML=TH.map(thCard).join('')||'<p class="small">Aucune thématique en point d’attention.</p>'}
 
-function pfDe(u){return /tiktok/i.test(u)?'TikTok':/(x|twitter)\.com/i.test(u)?'X':'Facebook'}
+function pfDe(u){return /tiktok/i.test(u)?'TikTok':/(x|twitter)\.com/i.test(u)?'X':/youtu(\.be|be\.com)/i.test(u)?'YouTube':/instagram\.com/i.test(u)?'Instagram':/facebook\.com|fb\.watch/i.test(u)?'Facebook':'Média en ligne'}
 async function epinglerAtt(id,on){if(on&&D.att.filter(a=>a.marque===M&&a.epingle).length>=3)return toast('Limite de 3 points épinglés pour '+M+' : désépinglez-en un avant.');
  if(!confirm(on?'Épingler ce point d’attention ? Il restera suivi et ne sera jamais clos automatiquement, jusqu’à ce qu’un administrateur le désépingle (3 au plus par marque).':'Désépingler ce point d’attention ? Il pourra de nouveau être clos automatiquement selon les critères.'))return;
  const {error}=await SB.rpc('epingler',{p_id:id,p_on:on});if(error)return toast('Action impossible : '+error.message);await charger();tout();toast(on?'Point d’attention épinglé.':'Point d’attention désépinglé.')}
